@@ -24,7 +24,8 @@
   // level screener's last result: the band and stage pins it wrote, plus the
   // sentence that explains them. `time` is seconds of visible practice per day
   // (date -> seconds): the dashboard reports it as minutes, which a tap count
-  // in `activity` cannot honestly stand in for.
+  // in `activity` cannot honestly stand in for. `countMax` is how high Counting
+  // Pop goes for this child when a grown-up picked it instead of the age band.
   var PARTS = [
     "progress",
     "activity",
@@ -36,6 +37,7 @@
     "best",
     "placement",
     "time",
+    "countMax",
   ];
 
   // Keys the single-learner version wrote. Still read as a fallback for one

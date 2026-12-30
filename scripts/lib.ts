@@ -66,6 +66,20 @@ export function scriptSrcs(rel: string) {
   return [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
 }
 
+/** Everything a page or stylesheet makes the browser download by itself: scripts,
+    stylesheets, images and CSS url()/@import targets. Links a person has to tap
+    are not downloads, so they are left out. Inline data: URLs are skipped. */
+export function assetRefs(rel: string): string[] {
+  const src = fs.readFileSync(path.join(ROOT, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const out = [
+    ...src.matchAll(/<(?:script|img|audio|source|iframe)\b[^>]*\bsrc="([^"]+)"/g),
+    ...src.matchAll(/<link\b[^>]*\bhref="([^"]+)"/g),
+    ...src.matchAll(/@import\s+(?:url\()?["']?([^"')\s;]+)/g),
+    ...src.matchAll(/\burl\(\s*["']?([^"')]+)/g),
+  ].map((m) => m[1]);
+  return [...new Set(out)].filter((r) => !/^(data:|#)/.test(r));
+}
+
 /** The home screen's category sets, one per hub look (HUB_CRAYON, HUB_STUDIO).
     Every `href:"apps/<slug>.html"` inside a set is a tile someone can tap —
     which is what makes a game reachable without the daily plan. */

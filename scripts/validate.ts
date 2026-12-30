@@ -8,6 +8,7 @@ import path from "node:path";
 import "../shared/plan-core.js"; // sets globalThis.PopPlanCore
 import {
   appSlugs,
+  assetRefs,
   computeAssetsHash,
   htmlPages,
   hubSets,
@@ -164,6 +165,27 @@ packs.forEach((p) => {
 precache
   .filter((f) => f.startsWith("content/") && f.endsWith(".js"))
   .forEach((f) => ok(packs.some((p) => p.rel === f), `${f} is precached but not a manifest pack`));
+
+/* ---------------- nothing a page loads may be missing offline, or come from elsewhere ---- */
+// The hand-kept list above once missed the Grown-up Corner's own script and
+// style, so that page opened broken with no connection. This reads what every
+// page and stylesheet really asks for instead: a local file has to be in
+// PRECACHE, and another site's address is an error, because a children's page
+// should not call one and it would not work offline anyway.
+[
+  ...htmlPages(),
+  ...fs.readdirSync(path.join(ROOT, "shared")).filter((f) => f.endsWith(".css")).map((f) => "shared/" + f),
+]
+  .forEach((rel) => {
+    assetRefs(rel).forEach((ref) => {
+      if (/^(https?:)?\/\//i.test(ref)) {
+        errors.push(`${rel} loads ${ref} from another site — store the file here instead`);
+        return;
+      }
+      const file = path.posix.normalize(path.posix.join(path.posix.dirname(rel), ref));
+      ok(precache.includes(file), `${rel} loads ${file}, which is not in the service-worker PRECACHE`);
+    });
+  });
 
 /* ---------------- passages: registered in the plan, and unique by slug ------- */
 // A passage pack is only worth having if the daily plan can send a reader to the

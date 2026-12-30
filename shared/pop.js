@@ -667,10 +667,19 @@
   var SILLY =
     /^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|junior|organ|pipe organ|ralph|fred|superstar|trinoids|whisper|wobble|zarvox|wishing well)/i;
 
+  // Apple's robotic families. They come in US English and sort ahead of
+  // Samantha by name, so without this an iPad would default to "Eddy".
+  var ROBOTIC = /^(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|kathy)\b/i;
+
+  /* US English first, whatever quality another accent comes in: a child learning
+     letter names here should hear "zee". Quality only decides between voices of
+     the same accent, which is why the US step is bigger than every bonus below. */
   function scoreVoice(v) {
     var s = 0, n = v.name || "", lang = v.lang || "";
-    if (/en[-_]AU/i.test(lang)) s += 50;
+    if (/en[-_]US/i.test(lang)) s += 300;
+    else if (/en[-_]CA/i.test(lang)) s += 60;
     else if (/en[-_]GB/i.test(lang)) s += 42;
+    else if (/en[-_]AU/i.test(lang)) s += 36;
     else if (/en[-_]NZ/i.test(lang)) s += 30;
     else if (/en[-_]IE/i.test(lang)) s += 24;
     else if (/^en/i.test(lang)) s += 12;
@@ -680,7 +689,10 @@
     if (/siri/i.test(n)) s += 46;
     if (/google/i.test(n)) s += 40;
     if (/microsoft/i.test(n)) s += 22;
-    if (SILLY.test(n)) s -= 200;
+    if (ROBOTIC.test(n) || /eloquence/i.test(v.voiceURI || "")) s -= 100;
+    // a voice that lives on a server sends the words out and goes quiet offline
+    if (v.localService === false) s -= 100;
+    if (SILLY.test(n)) s -= 1000;
     return s;
   }
 
@@ -731,7 +743,7 @@
     opts = opts || {};
     var u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
-    u.lang = voice ? voice.lang : "en-AU";
+    u.lang = voice ? voice.lang : "en-US";
     u.rate = opts.rate || 0.85;
     u.pitch = opts.pitch == null ? 1.12 : opts.pitch;
     return u;
@@ -835,7 +847,7 @@
 
   /* ---------- keyboard helpers ----------
      One dispatcher for every game, opt-in through Pop.keys(map). A map is
-     { prev, next, confirm, back, pick(n), up, down }; only the keys the game
+     { prev, next, confirm, back, pick(n), up, down, letter(ch) }; only the keys the game
      fills in do anything, so a page that has no "next" simply ignores →.
      A game never binds its own document keydown: two handlers on one page
      fight over Enter and Space, and only one of them can win. */
@@ -899,6 +911,12 @@
       // fewer options ignores the keys past its last one.
       e.preventDefault();
       map.pick(Number(key) - 1);
+      return;
+    }
+    if (/^[a-z]$/i.test(key) && map.letter) {
+      // a small child leans on a key: one press is one letter, however long it lasts
+      e.preventDefault();
+      if (!e.repeat) map.letter(key.toLowerCase());
       return;
     }
     if ((key === "Enter" || key === " ") && map.confirm) {
@@ -1511,7 +1529,7 @@
       per: PER_STICKER,
     },
     sparkle: sparkle,
-    /** opt a game's keys in: { prev, next, confirm, back, pick } */
+    /** opt a game's keys in: { prev, next, confirm, back, pick, letter } */
     keys: keys,
     /** say something to a screen reader (aria-live=polite) */
     announce: announce,

@@ -2,11 +2,11 @@
    Precaches the whole suite so it runs offline once installed. */
 "use strict";
 
-var VERSION = "pop-v19";
+var VERSION = "pop-v20";
 // ASSETS_HASH is a digest of every precached file, written by `deno task stamp`.
 // Because the cache name includes it, the cache busts automatically whenever
 // any asset changes — CI fails if this is stale (see scripts/validate.ts).
-var ASSETS_HASH = "159917b083";
+var ASSETS_HASH = "dbec4ba8d2";
 var CACHE = "pop-cache-" + VERSION + "-" + ASSETS_HASH;
 
 // All paths are relative to this script (the repo root).
@@ -18,6 +18,9 @@ var PRECACHE = [
   "curriculum.html",
   "manifest.webmanifest",
   "shared/pop.css",
+  "shared/fonts/fredoka-latin-wght-normal.woff2",
+  "shared/parent-ui.css",
+  "shared/parent-ui.js",
   "shared/profile-core.js",
   "shared/pop.js",
   "shared/qrcode.js",
@@ -58,6 +61,7 @@ var PRECACHE = [
   "apps/sound-match.html",
   "apps/first-sounds.html",
   "apps/letter-trace.html",
+  "apps/key-pop.html",
   "apps/sound-it-out.html",
   "apps/word-families.html",
   "apps/rhyme-time.html",
@@ -91,12 +95,22 @@ var PRECACHE = [
   "icons/icon-maskable-512.png",
 ];
 
+// Some static hosts answer "index.html" with a redirect to "/". A browser
+// refuses a redirected response as the answer to opening a page, so a copy
+// stored that way would leave the page dead offline. Store the body plainly.
+function plain(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+}
+
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (cache) {
       // best-effort: don't fail the whole install if one item 404s
       return Promise.all(PRECACHE.map(function (url) {
-        return cache.add(new Request(url, { cache: "reload" })).catch(function () {});
+        return fetch(new Request(url, { cache: "reload" })).then(function (res) {
+          if (res && res.ok) return cache.put(url, plain(res));
+        }).catch(function () {});
       }));
     }).then(function () {
       return self.skipWaiting();
@@ -135,7 +149,9 @@ self.addEventListener("fetch", function (e) {
   // App shell (same-origin): cache-first, fall back to network and cache it.
   if (sameOrigin) {
     e.respondWith(
-      caches.match(req).then(function (hit) {
+      // A page is the same page whatever its query says: "placement.html?new=1"
+      // must open offline from the stored "placement.html".
+      caches.match(req, { ignoreSearch: req.mode === "navigate" }).then(function (hit) {
         if (hit) return hit;
         return fetch(req).then(function (res) {
           if (res && res.ok) {
@@ -151,24 +167,6 @@ self.addEventListener("fetch", function (e) {
         });
       }),
     );
-    return;
   }
-
-  // Cross-origin (e.g. Google Fonts): stale-while-revalidate.
-  e.respondWith(
-    caches.match(req).then(function (hit) {
-      var net = fetch(req).then(function (res) {
-        if (res && (res.ok || res.type === "opaque")) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) {
-            c.put(req, copy);
-          });
-        }
-        return res;
-      }).catch(function () {
-        return hit;
-      });
-      return hit || net;
-    }),
-  );
+  // Nothing on the site loads from another origin, so there is nothing to cache.
 });

@@ -70,6 +70,7 @@ Deno.test("stageIndex starts at 0 and advances when a stage is complete", () => 
   const activity = {};
   playedOn(activity, "alphabet-pop", YDAY);
   playedOn(activity, "letter-trace", YDAY);
+  playedOn(activity, "key-pop", YDAY); // typing only has to have been played
   assert.equal(C.stageIndex("reading", progress, activity, {}, TODAY), 1);
 });
 
@@ -201,7 +202,7 @@ Deno.test("stepsFor and bandInfo come from the band", () => {
   C.BAND_KEYS.forEach((k) => assert.equal(C.stepsFor(k), C.BANDS[k].steps));
   assert.equal(C.stepsFor("nope"), C.STEPS_PER_DAY);
   const info = C.bandInfo("y56");
-  assert.deepEqual(info, { key: "y56", label: "Year 5-6", ages: "10-12", steps: 6, minutes: 15 });
+  assert.deepEqual(info, { key: "y56", label: "Grades 5-6", ages: "10-12", steps: 6, minutes: 15 });
   assert.equal(C.bandList().length, C.BAND_KEYS.length);
 });
 
@@ -307,4 +308,12 @@ Deno.test("a band with no games yet falls back to the nearest band that has some
   } finally {
     delete C.BANDS[key];
   }
+});
+
+Deno.test("Counting Pop is mastered by counting, not by opening it", () => {
+  const activity = {};
+  playedOn(activity, "counting-pop", YDAY);
+  assert.equal(C.gameMastered("counting-pop", {}, activity, TODAY), false);
+  const progress = { count: { "3": { seen: 6, right: 5 }, "4": { seen: 4, right: 3 } } };
+  assert.equal(C.gameMastered("counting-pop", progress, activity, TODAY), true);
 });

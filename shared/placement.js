@@ -44,11 +44,11 @@
   var BAND_ORDER = ["pre", "found", "y12", "y34", "y56"];
   /** Display names, so a result can explain itself without plan-core. */
   var LABELS = {
-    pre: "Pre-reader",
-    found: "Foundation",
-    y12: "Year 1-2",
-    y34: "Year 3-4",
-    y56: "Year 5-6",
+    pre: "Pre-K",
+    found: "Kindergarten",
+    y12: "Grades 1-2",
+    y34: "Grades 3-4",
+    y56: "Grades 5-6",
   };
   var START_INDEX = 2; // the middle band — 12 items is enough to reach either end
   var MAX_ITEMS = 12; // per track: the hard bound the tests hold us to

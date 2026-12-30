@@ -181,7 +181,7 @@
         <select id="themeSel" aria-label="Look for this profile">
           <option value="">Follow the age band</option>
           <option value="crayon">Crayon — big, playful</option>
-          <option value="studio">Studio — Year 3+</option>
+          <option value="studio">Studio — Grade 3+</option>
         </select>
         <span class="stage-mode" id="themeMode"></span>
       </div>
@@ -581,7 +581,7 @@
     head.appendChild(el("p", "place-line", "Checked" + (when ? " on " + when : "") +
       (bi ? " · " + bi.label + ", " + bi.steps + " steps a day" : "")));
   } else {
-    head.appendChild(el("p", "place-line", "No level check yet — the plan starts on Foundation and paces itself."));
+    head.appendChild(el("p", "place-line", "No level check yet — the plan starts on Kindergarten and paces itself."));
     head.appendChild(el("p", "place-why",
       "Running it takes about two minutes and sets the age band and starting stage in one go."));
   }
@@ -623,7 +623,7 @@
   "use strict";
   var btn = document.getElementById("bugBtn");
   if(!btn) return;
-  var REPO = "jclyons52/pop-learning";
+  var REPO = "chasemac/little-learners"; // problems with this copy are not the original author's to fix
   var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
   var voice = (window.Pop && Pop.currentVoiceName && Pop.currentVoiceName()) || "default";
   var soundOn = (window.Pop && Pop.getSound) ? Pop.getSound() : true;

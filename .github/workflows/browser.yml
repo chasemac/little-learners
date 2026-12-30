@@ -1,0 +1,36 @@
+name: Browser
+
+# The changed pages, played in Chrome's and Safari's engines. Separate from CI so
+# the everyday checks still install nothing.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Get the browser engines
+        run: |
+          npm install --no-save --no-package-lock playwright@1.66.1
+          npx playwright install --with-deps chromium webkit
+
+      - name: Play the pages, online and offline
+        run: node tests/browser/trial.mjs
+
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: browser-pictures
+          retention-days: 14

@@ -2,7 +2,16 @@
    Pop Learning — shared design system
    A chunky, crayon-box look shared by every app in the suite.
    =========================================================== */
-@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap");
+/* Fredoka is stored on the site (SIL Open Font License, shared/fonts/OFL.txt), so
+   no page calls a font service and the look survives offline. One variable file
+   covers every weight the suite uses. */
+@font-face {
+  font-family: "Fredoka";
+  font-style: normal;
+  font-weight: 300 700;
+  font-display: swap;
+  src: url("fonts/fredoka-latin-wght-normal.woff2") format("woff2");
+}
 
 :root {
   --paper: #fff8ee;

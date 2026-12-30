@@ -53,7 +53,10 @@
     "spelling-rules": { name: "Spelling Rules", gid: "spellrule", kind: "recall" },
     "homophones": { name: "Homophones", gid: "homophone", kind: "recall" },
     "proofread": { name: "Proofread", gid: "proofread", kind: "recall" },
-    "counting-pop": { name: "Counting Pop", gid: null, kind: "flash" },
+    // "build", like tracing: typing is a side skill, so playing it is enough and it
+    // never holds a child back from the next reading stage
+    "key-pop": { name: "Key Pop", gid: "keys", kind: "build" },
+    "counting-pop": { name: "Counting Pop", gid: "count", kind: "recall" },
     "quick-count": { name: "Quick Count", gid: "subitise", kind: "recall" },
     "make-ten": { name: "Make Ten", gid: "bonds", kind: "recall" },
     "add-take": { name: "Add & Take", gid: "addtake", kind: "recall" },
@@ -74,13 +77,14 @@
   var SKILLS = {
     // --- naming and first words
     "animal-pop": "Vocabulary: naming animals from pictures",
-    "color-pop": "Vocabulary: colour names, heard and shown",
+    "color-pop": "Vocabulary: color names, heard and shown",
     "where-is-it": "Vocabulary: choosing the picture that matches a word",
     // --- letters, sounds and phonemic awareness
     "alphabet-pop": "Letter names and sounds, A to Z",
     "sound-match": "Hearing a sound and finding its letter",
     "first-sounds": "Phonemic awareness: the first sound in a word",
     "letter-trace": "Letter formation, traced by finger or stylus",
+    "key-pop": "Typing: finding each letter key, then typing short words",
     // --- blending and building words
     "sound-it-out": "Blending sounds into a word",
     "spell-it": "Encoding: building a word from the sounds you hear",
@@ -103,7 +107,7 @@
     "homophones": "Homophones: choosing the word that fits the meaning",
     "proofread": "Editing: finding and fixing one error in a sentence",
     // --- early numeracy
-    "counting-pop": "Counting objects 1 to 20",
+    "counting-pop": "Counting objects one by one, to 5, 10 or 20",
     "quick-count": "Subitising: how many without counting",
     "make-ten": "Number bonds that make ten",
     "add-take": "Addition and subtraction within 10 or 20",
@@ -124,7 +128,10 @@
 
   /** @type {Stage[]} */
   var READING = [
-    { name: "Sounds & Letters", games: ["alphabet-pop", "sound-match", "first-sounds", "letter-trace"] },
+    {
+      name: "Sounds & Letters",
+      games: ["alphabet-pop", "sound-match", "first-sounds", "letter-trace", "key-pop"],
+    },
     { name: "Blending Words", games: ["sound-it-out", "spell-it", "word-families", "rhyme-time"] },
     { name: "First Reading", games: ["sentence-pop", "sight-words"] },
     { name: "Letter Patterns", games: ["digraphs", "blends", "magic-e", "vowel-teams"] },
@@ -142,12 +149,12 @@
     // 3-4: naming, colours, letters as pictures, counting by rote. No blending.
     pre: {
       key: "pre",
-      label: "Pre-reader",
+      label: "Pre-K",
       ages: "3-4",
       steps: 3,
       reading: [
-        { name: "Naming & Colours", games: ["animal-pop", "color-pop", "alphabet-pop"] },
-        { name: "Letters & Sounds", games: ["where-is-it", "letter-trace", "sound-match"] },
+        { name: "Naming & Colors", games: ["animal-pop", "color-pop", "alphabet-pop"] },
+        { name: "Letters & Sounds", games: ["where-is-it", "letter-trace", "sound-match", "key-pop"] },
         { name: "First Sounds", games: ["first-sounds", "sound-it-out"] },
       ],
       numbers: [
@@ -158,7 +165,7 @@
     // 5-6: the original Foundation curriculum, unchanged.
     found: {
       key: "found",
-      label: "Foundation",
+      label: "Kindergarten",
       ages: "5-6",
       steps: STEPS_PER_DAY,
       reading: READING,
@@ -167,7 +174,7 @@
     // 6-8: blending is assumed; the work is patterns, sight words and fluency.
     y12: {
       key: "y12",
-      label: "Year 1-2",
+      label: "Grades 1-2",
       ages: "6-8",
       steps: 4,
       reading: [
@@ -184,7 +191,7 @@
     // 8-10: spelling patterns, vowel teams, comprehension, number facts.
     y34: {
       key: "y34",
-      label: "Year 3-4",
+      label: "Grades 3-4",
       ages: "8-10",
       steps: 5,
       reading: [
@@ -207,7 +214,7 @@
     // 10-12: morphology/spelling, fluency, checking your own reading.
     y56: {
       key: "y56",
-      label: "Year 5-6",
+      label: "Grades 5-6",
       ages: "10-12",
       steps: 6,
       reading: [

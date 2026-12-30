@@ -13,6 +13,8 @@
     "addtake": "Add & Take",
     "bonds": "Make Ten",
     "subitise": "Quick Count",
+    "count": "Counting Pop",
+    "keys": "Key Pop",
     "skip": "Skip Count",
     "shapes": "Shape Pop",
     "phonics-check": "Phonics Check",

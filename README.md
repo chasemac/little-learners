@@ -5,6 +5,12 @@
 
 # 🌟 Pop Learning
 
+> **What is different here:** US English voices come first, the font is stored on the site, the
+> Grown-up Corner opens offline, Counting Pop is counted by tapping each object, and there is a typing
+> game, Key Pop. To pull in later fixes from the original: `git fetch pop-learning && git merge
+> pop-learning/main` (add it once with `git remote add pop-learning
+> https://github.com/jclyons52/pop-learning`).
+
 Reading and number games for children from 3 to 12 — five age bands on one plan
 engine, free for anyone to use.
 
@@ -23,13 +29,13 @@ it and a teacher can hand it to a class.
 
 Every child's profile carries an **age band**, and the band _is_ the curriculum:
 
-| Band                 | Ages  | Session | Reading                                        | Numbers                                            |
-| -------------------- | ----- | ------- | ---------------------------------------------- | -------------------------------------------------- |
-| Pre-reader (`pre`)   | 3-4   | 3 games | naming, colours, letters as pictures           | counting, shapes                                   |
-| Foundation (`found`) | 5-6   | 4 games | sounds → blending → patterns → first reading   | counting, bonds, add & take                        |
-| Year 1-2 (`y12`)     | 6-8   | 4 games | blending, sight words, vowel patterns, fluency | bonds & facts, patterns, shapes                    |
-| Year 3-4 (`y34`)     | 8-10  | 5 games | vowel teams, fluency, word study, spelling     | tables, fractions, money & time, two-step problems |
-| Year 5-6 (`y56`)     | 10-12 | 6 games | morphology, proofreading, comprehension        | fractions & percent, money & time, word problems   |
+| Band                   | Ages  | Session | Reading                                        | Numbers                                            |
+| ---------------------- | ----- | ------- | ---------------------------------------------- | -------------------------------------------------- |
+| Pre-K (`pre`)          | 3-4   | 3 games | naming, colours, letters as pictures           | counting, shapes                                   |
+| Kindergarten (`found`) | 5-6   | 4 games | sounds → blending → patterns → first reading   | counting, bonds, add & take                        |
+| Grades 1-2 (`y12`)     | 6-8   | 4 games | blending, sight words, vowel patterns, fluency | bonds & facts, patterns, shapes                    |
+| Grades 3-4 (`y34`)     | 8-10  | 5 games | vowel teams, fluency, word study, spelling     | tables, fractions, money & time, two-step problems |
+| Grades 5-6 (`y56`)     | 10-12 | 6 games | morphology, proofreading, comprehension        | fractions & percent, money & time, word problems   |
 
 The band decides which **stages** the day's plan draws from and how long the
 session runs (3 to 6 games, roughly 8-15 minutes). Within a band the plan opens
@@ -42,12 +48,12 @@ empty plan. See `BANDS` in [`shared/plan-core.js`](shared/plan-core.js).
 
 ## The games
 
-34 games, each teaching one skill. The full list per band, in teaching order,
+35 games, each teaching one skill. The full list per band, in teaching order,
 with the mastery rule for each game, is the **curriculum map**
 ([`curriculum.html`](curriculum.html), linked from the Grown-up Corner, one
 printable page per band).
 
-- **Letters & Sounds** — Alphabet Pop, Sound Match, First Sounds, Letter Trace
+- **Letters & Sounds** — Alphabet Pop, Sound Match, First Sounds, Letter Trace, Key Pop
 - **Blending & Word Building** — Sound It Out, Word Families, Rhyme Time, Magic e, Spell It
 - **Phonics Patterns** — Digraphs, Blends, Vowel Teams
 - **Reading** — Sight Words, Sentence Pop, Story Pop, Speed Words, Phonics Check
@@ -63,8 +69,8 @@ awareness → letter-sounds → blending → patterns → connected text → flu
 comprehension and morphology), with a parallel numeracy track. See
 [`ROADMAP.md`](ROADMAP.md) for what is next.
 
-All games speak with the device's built-in voice (Australian/British English
-preferred where available) and use big, chunky, kid-friendly buttons.
+All games speak with the device's built-in voice (US English preferred where
+available) and use big, chunky, kid-friendly buttons.
 
 ## A guided daily plan
 
@@ -100,6 +106,7 @@ curriculum.html         GENERATED curriculum map — one printable page per band
 server.tsx              optional Hono server (login, teacher dashboard, device sync)
 apps/                   one self-contained page per game
 shared/pop.css          shared design system (the "crayon box" look)
+shared/fonts/           the Fredoka font, stored here so no page calls a font service (OFL.txt)
 shared/pop.js           speech, sparkle, PWA wiring, progress + activity tracking
 shared/qrcode.js        vendored QR generator (MIT, offline)
 shared/share.js         share / QR-code modal (Pop.showShareQR)
@@ -254,6 +261,12 @@ precached file, run **`deno task stamp`** to refresh the service-worker asset
 hash (the offline cache name includes it, so caches bust automatically — and
 `validate` fails if you forget). CI runs everything on push
 (`.github/workflows/ci.yml`).
+
+One more check runs on pull requests only (`.github/workflows/browser.yml`): it plays the
+pages this copy changed in Chrome's and Safari's engines, at iPad and phone sizes, online and
+offline, and keeps pictures of them. It fetches Playwright on GitHub's machine, so the
+everyday checks above still install nothing. It is not a real iPad: try sound, the Home
+Screen app and a real keyboard by hand.
 
 ## Regenerating the icons
 

@@ -1,0 +1,207 @@
+// Plays the pages this copy changed in real browser engines, at tablet and phone
+// sizes, with the site's server running and then switched off.
+//   npm install --no-save playwright@1 && npx playwright install --with-deps chromium webkit
+//   node tests/browser/trial.mjs            (pictures land in browser-pictures/)
+// It is kept apart from `deno task all` on purpose: the day-to-day checks still
+// install nothing. WebKit here is Safari's engine on Linux, not an iPad: sound,
+// the Home Screen app and a real iPad keyboard still need a person to try them.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium, webkit } from "playwright";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const OUT = path.join(ROOT, "browser-pictures");
+fs.mkdirSync(OUT, { recursive: true });
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".woff2": "font/woff2",
+  ".png": "image/png",
+};
+
+/** A plain static server that can be switched off for good: that is "offline". */
+async function serve() {
+  const srv = http.createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (p.endsWith("/")) p += "index.html";
+    const file = path.join(ROOT, p);
+    if (!file.startsWith(ROOT) || !fs.existsSync(file)) {
+      res.writeHead(404);
+      return res.end();
+    }
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+    res.end(fs.readFileSync(file));
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  return {
+    base: `http://localhost:${srv.address().port}/`,
+    stop: () => {
+      srv.closeAllConnections();
+      return new Promise((r) => srv.close(r));
+    },
+  };
+}
+
+const SCREENS = [
+  { name: "ipad-upright", engine: webkit, w: 810, h: 1010, touch: true },
+  { name: "ipad-sideways", engine: webkit, w: 1080, h: 740, touch: true },
+  { name: "phone", engine: webkit, w: 375, h: 667, touch: true },
+  { name: "chrome-tablet", engine: chromium, w: 810, h: 1010, touch: true },
+  { name: "chrome-laptop", engine: chromium, w: 1280, h: 720, touch: false },
+];
+
+/** @param {string} level the age band the pretend child is in */
+function child(level) {
+  return {
+    "pop-profiles": JSON.stringify([{ id: "p1", name: "Tester", avatar: "🦉", band: 0, level }]),
+    "pop-profile": "p1",
+  };
+}
+
+async function run(screen) {
+  const site = await serve();
+  const browser = await screen.engine.launch();
+  const outside = new Set(), scriptErrors = [];
+  const ctx = await browser.newContext({
+    viewport: { width: screen.w, height: screen.h },
+    hasTouch: screen.touch,
+    deviceScaleFactor: 1,
+  });
+  ctx.on("request", (r) => {
+    if (/^https?:/.test(r.url()) && !r.url().startsWith(site.base)) outside.add(r.url());
+  });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => scriptErrors.push(e.message));
+  const press = (sel) => (screen.touch ? page.tap(sel) : page.click(sel));
+  const shot = (what) => page.screenshot({ path: path.join(OUT, `${screen.name}-${what}.png`) });
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("pop.p1.progress") || "{}"));
+  /** Open a page as a child of this band, with nothing played yet. */
+  async function as(level, url) {
+    await page.goto(site.base + "curriculum.html");
+    await page.evaluate((s) => {
+      localStorage.clear();
+      for (const k in s) localStorage.setItem(k, s[k]);
+    }, child(level));
+    await page.goto(site.base + url);
+    await page.evaluate(() => document.fonts.ready);
+  }
+  /** Everything a child must reach is on the screen, big enough, and not cut off. */
+  async function fits(sel, min, what, scrollOk = false) {
+    const r = await page.evaluate(([sel]) => {
+      const boxes = [...document.querySelectorAll(sel)].map((n) => n.getBoundingClientRect());
+      return {
+        n: boxes.length,
+        left: Math.min(...boxes.map((b) => b.left)),
+        right: Math.max(...boxes.map((b) => b.right)),
+        bottom: Math.max(...boxes.map((b) => b.bottom)) + scrollY,
+        w: Math.min(...boxes.map((b) => b.width)),
+        h: Math.min(...boxes.map((b) => b.height)),
+        pageW: document.documentElement.scrollWidth,
+        viewW: innerWidth,
+        viewH: innerHeight,
+      };
+    }, [sel]);
+    assert.ok(r.n > 0, `${what}: nothing matches ${sel}`);
+    assert.ok(r.left >= 0 && r.right <= r.viewW, `${what}: ${sel} runs off the side ${JSON.stringify(r)}`);
+    assert.ok(r.pageW <= r.viewW, `${what}: the page scrolls sideways ${JSON.stringify(r)}`);
+    if (!scrollOk) assert.ok(r.bottom <= r.viewH, `${what}: ${sel} is below the fold ${JSON.stringify(r)}`);
+    assert.ok(r.w >= min && r.h >= min, `${what}: ${sel} is too small ${JSON.stringify(r)}`);
+  }
+
+  // the home page: the font is ours, and both games are there
+  await as("found", "index.html");
+  assert.ok(await page.evaluate(() => document.fonts.check('700 20px "Fredoka"')), "Fredoka did not load");
+  assert.ok(await page.locator('main a[href="apps/key-pop.html"]').count(), "no Key Pop tile");
+  await shot("home");
+
+  // Counting Pop: small range for the youngest, tap each object, saved, moves on
+  await as("pre", "apps/counting-pop.html");
+  assert.equal(await page.locator("#rail button").count(), 5);
+  await page.locator("#rail button").nth(2).click();
+  await fits(".thing", 60, "count to 3");
+  await press(".thing:nth-child(3)");
+  await press(".thing:nth-child(1)");
+  assert.equal(await page.textContent("#numeral"), "2");
+  await shot("count-3");
+  await press(".thing:nth-child(2)");
+  assert.equal(await page.textContent("#word"), "three fish");
+  assert.deepEqual((await saved()).count, { 3: { seen: 1, right: 1 } });
+  await page.waitForFunction(() => document.getElementById("counter").textContent === "4 / 5");
+  // the biggest number still fits and stays tappable
+  await as("y12", "apps/counting-pop.html");
+  await page.locator("#rail button").nth(19).click();
+  await page.waitForTimeout(500);
+  await shot("count-20");
+  await fits(".thing", 44, "count to 20", screen.h < 700);
+
+  // Key Pop with no keyboard: the youngest tap the lit key
+  await as("pre", "apps/key-pop.html");
+  await page.waitForTimeout(500);
+  await fits(".key", screen.w < 500 ? 30 : 44, "keyboard");
+  await press(".key.glow");
+  assert.equal(Object.keys((await saved()).keys).length, 1, "a tapped key did not save");
+  await shot("keys-touch");
+  // and with one: right key, wrong key, then a word
+  await as("found", "apps/key-pop.html");
+  const letter = (await page.textContent(".big")).trim();
+  await page.keyboard.press(letter === "Z" ? "q" : "z");
+  assert.ok(await page.locator(".key.glow").count(), "a wrong key did not light the right one");
+  await page.keyboard.press(letter.toLowerCase());
+  assert.deepEqual((await saved()).keys[letter], { seen: 1, right: 0 });
+  await page.locator(".level").nth(4).click();
+  await page.waitForTimeout(500);
+  const word = (await page.locator(".slot").allTextContents()).join("");
+  await page.keyboard.press(word[0]);
+  await shot("keys-word");
+  await page.keyboard.type(word.slice(1));
+  assert.deepEqual((await saved()).keys[word], { seen: 1, right: 1 });
+
+  // offline: wait for the stored copy, switch the server off, open every page
+  await page.goto(site.base + "index.html");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await site.stop();
+  const pages = ["index.html", "parent.html", "placement.html?new=1", "curriculum.html"]
+    .concat(fs.readdirSync(path.join(ROOT, "apps")).map((f) => "apps/" + f));
+  for (const p of pages) {
+    await page.goto(site.base + p);
+    const ok = await page.evaluate(() => ({
+      title: document.title,
+      styled: document.styleSheets.length > 0,
+      pop: !document.querySelector('script[src*="pop.js"]') || !!globalThis.Pop,
+      parent: !document.querySelector('script[src*="parent-ui.js"]') || !!globalThis.Pop.renderParentUI,
+    }));
+    assert.ok(ok.title && ok.styled && ok.pop && ok.parent, `offline ${p}: ${JSON.stringify(ok)}`);
+  }
+  await page.goto(site.base + "parent.html");
+  await page.evaluate(() => document.fonts.ready);
+  assert.ok(await page.evaluate(() => document.fonts.check('700 20px "Fredoka"')), "font missing offline");
+  await shot("offline-grown-up-corner");
+  await page.goto(site.base + "apps/counting-pop.html");
+  await press(".thing");
+  assert.ok((await saved()).count, "counting did not save offline");
+
+  await browser.close();
+  assert.deepEqual([...outside], [], "a page called another site");
+  assert.deepEqual(scriptErrors, [], "a page threw an error");
+}
+
+let failed = 0;
+await Promise.all(SCREENS.map(async (s) => {
+  try {
+    await run(s);
+    console.log(`ok    ${s.name} (${s.engine.name()}, ${s.w}x${s.h})`);
+  } catch (e) {
+    failed++;
+    console.log(
+      `FAIL  ${s.name} (${s.engine.name()}, ${s.w}x${s.h})\n      ${e.message.split("\n").join("\n      ")}`,
+    );
+  }
+}));
+process.exit(failed ? 1 : 0);

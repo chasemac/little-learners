@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-US">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -369,7 +369,7 @@
 
   /* ----- hub copy: one set per look -----
      The crayon set is the original, word for word. The studio set (Year 3+) is
-     every game plus the Year 3-6 numbers set (34 tiles, reading first) with plain
+     every game plus the Year 3-6 numbers set (35 tiles, reading first) with plain
      descriptions and no toy emoji.
      Pop.theme — set from the learner's age band — decides which one renders. */
   var HUB_CRAYON = {
@@ -391,7 +391,8 @@
         { href:"apps/alphabet-pop.html", ico:"🔤", name:"Alphabet Pop", desc:"Letters and their sounds, A to Z.", c:0 },
         { href:"apps/sound-match.html",  ico:"👂", name:"Sound Match",  desc:"Hear a sound — find the letter.", c:4 },
         { href:"apps/first-sounds.html", ico:"🔉", name:"First Sounds", desc:"What sound does a word start with?", c:1 },
-        { href:"apps/letter-trace.html", ico:"✍️", name:"Letter Trace", desc:"Trace each letter with your finger.", c:6 }
+        { href:"apps/letter-trace.html", ico:"✍️", name:"Letter Trace", desc:"Trace each letter with your finger.", c:6 },
+        { href:"apps/key-pop.html",      ico:"⌨️", name:"Key Pop",      desc:"Find each letter on the keyboard.", c:3 }
       ]},
       { title:"Blending & Word Building", icon:"🧩", items:[
         { href:"apps/sound-it-out.html", ico:"🪄", name:"Sound It Out", desc:"Blend the sounds to read a word.", c:3 },
@@ -413,7 +414,7 @@
         { href:"apps/phonics-check.html",ico:"✅", name:"Phonics Check",desc:"Sound out real and silly words.", c:7 }
       ]},
       { title:"Numbers", icon:"🔢", items:[
-        { href:"apps/counting-pop.html", ico:"🔢", name:"Counting Pop", desc:"Count along from 1 to 20.", c:6 },
+        { href:"apps/counting-pop.html", ico:"🔢", name:"Counting Pop", desc:"Tap each one to count it.", c:6 },
         { href:"apps/quick-count.html",  ico:"👁️", name:"Quick Count",  desc:"How many did you see?", c:4 },
         { href:"apps/make-ten.html",     ico:"🔟", name:"Make Ten",     desc:"Find the number that makes ten.", c:3 },
         { href:"apps/add-take.html",     ico:"➕", name:"Add & Take",   desc:"Add and subtract with pictures.", c:0 },
@@ -424,7 +425,7 @@
   };
 
   var HUB_STUDIO = {
-    hero: "Reading and number practice for Years 3 to 6. Pick a game, or work through today's session.",
+    hero: "Reading and number practice for Grades 3 to 6. Pick a game, or work through today's session.",
     whoTitle: "Who's playing?",
     planTitle: "Today's plan",
     play: "Open →",
@@ -450,7 +451,7 @@
       { title:"Word study", items:[
         { href:"apps/word-builders.html",  name:"Word Builders",  desc:"Prefix, root, suffix: \"not + happy = unhappy\".", c:6 },
         { href:"apps/spelling-rules.html", name:"Spelling Rules", desc:"Doubling, silent e, i before e, plurals, -able/-ible.", c:0 },
-        { href:"apps/homophones.html",     name:"Homophones",     desc:"there/their/they're, its/it's, practice/practise.", c:8 },
+        { href:"apps/homophones.html",     name:"Homophones",     desc:"there/their/they're, its/it's and more.", c:8 },
         { href:"apps/proofread.html",      name:"Proofread",      desc:"Find the one error in a sentence, then fix it.", c:3 }
       ]},
       { title:"Blending", items:[
@@ -462,7 +463,8 @@
         { href:"apps/alphabet-pop.html", name:"Alphabet Pop", desc:"A–Z letter and sound cards.", c:0 },
         { href:"apps/sound-match.html",  name:"Sound Match",  desc:"Hear a sound, choose the letter.", c:4 },
         { href:"apps/first-sounds.html", name:"First Sounds", desc:"Name the word's first sound.", c:1 },
-        { href:"apps/letter-trace.html", name:"Letter Trace", desc:"Trace letters with a finger or stylus.", c:6 }
+        { href:"apps/letter-trace.html", name:"Letter Trace", desc:"Trace letters with a finger or stylus.", c:6 },
+        { href:"apps/key-pop.html",      name:"Key Pop",      desc:"Find the letter keys, then type short words.", c:3 }
       ]},
       { title:"Number", items:[
         { href:"apps/table-dash.html",    name:"Table Dash",    desc:"Times tables 2-12 and their division facts; 60-second sprint.", c:0 },
@@ -473,12 +475,12 @@
         { href:"apps/make-ten.html",     name:"Make Ten",     desc:"Number bonds that make ten.", c:3 },
         { href:"apps/skip-count.html",   name:"Skip Count",   desc:"Count by 2s, 5s and 10s.", c:8 },
         { href:"apps/quick-count.html",  name:"Quick Count",  desc:"Say how many, without counting.", c:4 },
-        { href:"apps/counting-pop.html", name:"Counting Pop", desc:"Count from 1 to 20.", c:6 },
+        { href:"apps/counting-pop.html", name:"Counting Pop", desc:"Tap each object to count it.", c:6 },
         { href:"apps/shapes.html",       name:"Shape Pop",    desc:"Name and find shapes.", c:5 }
       ]},
       { title:"Picture words", items:[
         { href:"apps/animal-pop.html",  name:"Animal Pop",  desc:"Picture cards with the spoken name.", c:6 },
-        { href:"apps/color-pop.html",   name:"Color Splat", desc:"Colour names, spoken and shown.", c:3 },
+        { href:"apps/color-pop.html",   name:"Color Splat", desc:"Color names, spoken and shown.", c:3 },
         { href:"apps/where-is-it.html", name:"Where Is It?",desc:"Find the picture that matches the word.", c:8 }
       ]}
     ]

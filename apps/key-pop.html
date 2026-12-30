@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en-US">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Key Pop · Pop Learning</title>
+<link rel="stylesheet" href="../shared/pop.css" />
+<style>
+  /* quick little taps must not zoom the page */
+  body{ touch-action:manipulation; }
+  .stage{ gap:clamp(12px,2.2vh,22px); }
+
+  .target{
+    border:none; cursor:pointer; font-family:var(--font); color:#fff;
+    width:min(92vw, 460px); min-height:min(190px, 24vh); padding:12px 18px 16px;
+    border-radius:34px; background:var(--c,#fa5252);
+    box-shadow:0 12px 0 var(--c-dark,#d23b3b), 0 24px 38px rgba(43,36,64,.24);
+    display:flex; align-items:center; justify-content:center; gap:clamp(10px,4vw,24px);
+  }
+  .target.pop{ animation:pop .42s cubic-bezier(.34,1.56,.64,1); }
+  .target .big{ font-weight:700; line-height:1; font-size:min(7.5rem, 26vw, 18vh); text-shadow:0 5px 0 rgba(0,0,0,.14); }
+  .target .small{ font-weight:600; line-height:1; font-size:min(3.6rem, 13vw, 9vh); opacity:.95; }
+  .target .pic{ line-height:1; font-size:min(4.6rem, 16vw, 12vh); }
+  .slots{ display:flex; gap:8px; }
+  .slot{
+    width:min(72px, 16vw); height:min(84px, 18vw, 13vh); border-radius:18px;
+    background:rgba(255,255,255,.3); display:grid; place-items:center;
+    font-weight:700; font-size:min(3rem, 11vw, 8vh); line-height:1;
+  }
+  .slot.now{ background:#fff; color:var(--ink); }
+  .slot.typed{ background:#fff; color:#2b8a3e; }
+
+  /* a picture of the keyboard: it shows where the key is, and it works by touch
+     when there is no real keyboard */
+  .kb{ width:min(96vw, 680px); display:flex; flex-direction:column; gap:7px; }
+  .kb-row{ display:flex; justify-content:center; gap:min(6px, 1vw); }
+  .key{
+    position:relative; border:none; cursor:pointer; padding:0;
+    width:min(62px, 8.6vw); height:min(62px, 13vw, 8.4vh); min-height:44px; border-radius:min(14px, 2.4vw);
+    background:#fff; color:var(--ink); font-family:var(--font); font-weight:700;
+    font-size:min(1.7rem, 5.4vw); line-height:1; display:grid; place-items:center;
+    box-shadow:0 4px 0 var(--shadow); transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .key.away{ color:var(--ink-soft); background:rgba(255,255,255,.55); }
+  .key:active{ transform:translateY(4px); box-shadow:none; }
+  /* the raised bumps a finger can feel on a real F and J */
+  .key.bump::after{ content:""; position:absolute; bottom:15%; width:32%; height:3px; border-radius:3px; background:currentColor; opacity:.45; }
+  .key.glow{ background:#ffd43b; color:var(--ink); box-shadow:0 0 0 4px #e67700, 0 4px 0 4px #e67700; animation:beat 1s ease-in-out infinite; }
+  @keyframes beat{ 50%{ transform:scale(1.08); } }
+  .key.good{ background:#2b8a3e; color:#fff; }
+  .key.miss{ animation:wiggle .35s; }
+  @keyframes wiggle{ 0%,100%{ transform:translateX(0); } 30%{ transform:translateX(-6px); } 70%{ transform:translateX(6px); } }
+
+  .levels{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  .level{
+    border:none; cursor:pointer; min-height:44px; padding:0 15px; border-radius:999px;
+    background:#fff; color:var(--ink); font-family:var(--font); font-weight:600; font-size:.95rem;
+    box-shadow:0 3px 0 var(--shadow);
+  }
+  .level[aria-pressed="true"]{ background:var(--ink); color:#fff; box-shadow:none; }
+  .scorebar{ display:flex; align-items:center; gap:16px; font-weight:600; }
+  html[data-theme="studio"] .target{ border-radius:12px; box-shadow:none; }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
+      <div class="titles">
+        <h1>Key&nbsp;<span>Pop</span></h1>
+        <p>Find the letter on the keyboard</p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <button class="target" id="target"></button>
+    <div class="tap-hint" id="hint">⌨️ Press it on your keyboard, or tap it here</div>
+    <div class="kb" id="kb" role="group" aria-label="Keyboard"></div>
+    <div class="levels" id="levels" role="group" aria-label="Choose which keys"></div>
+  </main>
+
+  <footer class="bottom">
+    <div class="scorebar">
+      <span class="score" id="score">⭐ 0</span>
+      <span class="counter" id="counter">1 / 10</span>
+    </div>
+    <div class="progress"><i id="bar"></i></div>
+  </footer>
+
+<script src="../shared/profile-core.js"></script>
+<script src="../shared/pop.js"></script>
+<script src="../shared/data.js"></script>
+<script>
+(function(){
+  "use strict";
+  var $ = Pop.$;
+
+  var ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+  // one row of the keyboard at a time, then all of it, then whole words
+  var LEVELS = [
+    { name:"Middle row", letters:ROWS[1] },
+    { name:"Top row",    letters:ROWS[0] },
+    { name:"Bottom row", letters:ROWS[2] },
+    { name:"All letters", letters:ROWS.join("") },
+    { name:"Words", words:Pop.data.cvc }
+  ];
+  var LETTER_ROUNDS = 10, WORD_ROUNDS = 6;
+  var GID = "keys";
+  var SEEN = 10, ACC = 0.75;      // the suite's own rule for "has got this"
+  var HINT_MS = 5000;             // how long to look before the key lights up
+  var MASH_MS = 400;              // a handful of keys at once is one slip
+
+  var youngest = Pop.profile.current().level === "pre";
+  var level = 0, items = [], pos = 0, typed = 0, slips = 0, firstTry = 0, score = 0;
+  var locked = false, lastSlip = 0, hintTimer = null, nextTimer = null;
+  var target=$("target"), kb=$("kb"), hint=$("hint"), counter=$("counter"), bar=$("bar"), levelsEl=$("levels");
+  var keyBtns = {};
+
+  function replay(node, cls){ node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
+
+  /* ---------- the keyboard picture ---------- */
+  ROWS.forEach(function(row){
+    var r = Pop.el("div", { "class":"kb-row" });
+    row.split("").forEach(function(ch){
+      var b = Pop.el("button", {
+        "class":"key" + (ch === "f" || ch === "j" ? " bump" : ""),
+        text: ch.toUpperCase(), "aria-label": ch.toUpperCase()
+      });
+      b.addEventListener("click", function(){ press(ch); });
+      keyBtns[ch] = b;
+      r.appendChild(b);
+    });
+    kb.appendChild(r);
+  });
+
+  LEVELS.forEach(function(l, i){
+    var b = Pop.el("button", { "class":"level", text: l.name });
+    b.addEventListener("click", function(){ startLevel(i); });
+    levelsEl.appendChild(b);
+  });
+
+  /* ---------- where to start ---------- */
+  function itemKeys(l){
+    return l.words ? l.words.map(function(w){ return w[0]; }) : l.letters.toUpperCase().split("");
+  }
+  /** Start at the first level this child has not got yet. */
+  function firstOpenLevel(){
+    var got = Pop.progress.all()[GID] || {};
+    for(var i=0; i<LEVELS.length; i++){
+      var seen = 0, right = 0;
+      itemKeys(LEVELS[i]).forEach(function(k){
+        if(got[k]){ seen += got[k].seen; right += got[k].right; }
+      });
+      if(seen < SEEN || right/seen < ACC) return i;
+    }
+    return LEVELS.length - 1;
+  }
+
+  /* ---------- rounds ---------- */
+  /** `n` items in a mixed order, going round again when the level is short, and
+      never the same one twice running. */
+  function deal(list, n){
+    var out = [];
+    while(out.length < n){
+      var bag = Pop.shuffle(list);
+      if(out.length && bag[0] === out[out.length-1]) bag.push(bag.shift());
+      out = out.concat(bag);
+    }
+    return out.slice(0, n);
+  }
+
+  function startLevel(i){
+    level = i;
+    var l = LEVELS[i];
+    items = l.words ? deal(l.words, WORD_ROUNDS) : deal(l.letters.split(""), LETTER_ROUNDS);
+    pos = 0; firstTry = 0;
+    Array.prototype.slice.call(levelsEl.children).forEach(function(b, j){
+      b.setAttribute("aria-pressed", String(j === i));
+    });
+    var letters = l.letters || ROWS.join("");
+    Object.keys(keyBtns).forEach(function(ch){
+      keyBtns[ch].classList.toggle("away", letters.indexOf(ch) < 0);
+    });
+    render();
+  }
+
+  function isWord(){ return !!LEVELS[level].words; }
+  function text(){ return isWord() ? items[pos][0] : items[pos]; }
+  function wanted(){ return text().charAt(typed); }
+
+  function prompt(){
+    return isWord() ? "Type " + text() + "." : "Find the letter " + text().toUpperCase() + ".";
+  }
+  function sayPrompt(){ Pop.speak(prompt()); }
+
+  function render(){
+    clearTimeout(nextTimer);
+    locked = false; typed = 0; slips = 0; lastSlip = 0;
+    var col = Pop.color(pos + level * 3);
+    target.style.setProperty("--c", Pop.shade(col[0], 0.2));
+    target.style.setProperty("--c-dark", Pop.shade(col[1], 0.3));
+    target.innerHTML = "";
+    if(isWord()){
+      target.appendChild(Pop.el("span", { "class":"pic", "aria-hidden":"true", text: items[pos][1] }));
+      var slots = Pop.el("span", { "class":"slots" });
+      text().split("").forEach(function(ch){ slots.appendChild(Pop.el("span", { "class":"slot", text: ch })); });
+      target.appendChild(slots);
+    } else {
+      target.appendChild(Pop.el("span", { "class":"big", text: text().toUpperCase() }));
+      target.appendChild(Pop.el("span", { "class":"small", text: text() }));
+    }
+    target.setAttribute("aria-label", prompt() + " Press Enter to hear it again.");
+    replay(target, "pop");
+    counter.textContent = (pos+1) + " / " + items.length;
+    bar.style.width = ((pos+1)/items.length*100) + "%";
+    aim();
+    sayPrompt();
+    Pop.announce(prompt());
+  }
+
+  /** Point the page at the letter that is wanted now. */
+  function aim(){
+    clearTimeout(hintTimer);
+    Object.keys(keyBtns).forEach(function(ch){ keyBtns[ch].classList.remove("glow", "good", "miss"); });
+    Array.prototype.slice.call(target.querySelectorAll(".slot")).forEach(function(s, i){
+      s.classList.toggle("typed", i < typed);
+      s.classList.toggle("now", i === typed);
+    });
+    // the youngest are matching, not searching, so their key is lit from the start
+    if(youngest) glow();
+    else hintTimer = setTimeout(glow, HINT_MS);
+  }
+  function glow(){ if(!locked) keyBtns[wanted()].classList.add("glow"); }
+
+  /** One key, from the real keyboard or the picture of it. */
+  function press(ch){
+    if(locked) return;
+    if(ch !== wanted()){
+      var now = Date.now(), mashing = now - lastSlip < MASH_MS;
+      lastSlip = now;
+      replay(keyBtns[ch], "miss");
+      glow();
+      if(mashing) return;
+      slips++;
+      var say = "That was " + ch.toUpperCase() + ". Find " + wanted().toUpperCase() + ".";
+      Pop.speak(say);
+      Pop.feedback(false, say);
+      return;
+    }
+    typed++;
+    if(typed < text().length){
+      Pop.speak(ch.toUpperCase());
+      aim();
+      keyBtns[ch].classList.add("good");
+      return;
+    }
+    win(ch);
+  }
+
+  function win(ch){
+    locked = true;
+    clearTimeout(hintTimer);
+    var clean = slips === 0, said = isWord() ? text() : ch.toUpperCase();
+    Pop.progress.record(GID, said, clean);
+    if(clean) firstTry++;
+    score++; Pop.setScore(score);
+    keyBtns[ch].classList.remove("glow");
+    keyBtns[ch].classList.add("good");
+    Array.prototype.slice.call(target.querySelectorAll(".slot")).forEach(function(s){
+      s.classList.remove("now"); s.classList.add("typed");
+    });
+    Pop.sparkle(target);
+    Pop.speak(said + "!");
+    Pop.feedback(true, said, score);
+    nextTimer = setTimeout(next, isWord() ? 1300 : 900);
+  }
+
+  function next(){
+    pos++;
+    if(pos < items.length){ render(); return; }
+    // a whole round: move on when most were found first time, else go again
+    var up = firstTry / items.length >= ACC && level < LEVELS.length - 1;
+    locked = true;
+    Pop.sparkle(target);
+    Pop.speak(up ? "Great typing! Now let's try something new." : "Great typing!");
+    nextTimer = setTimeout(function(){ startLevel(up ? level + 1 : level); }, 2200);
+  }
+
+  target.addEventListener("click", sayPrompt);
+
+  var soundBtn = $("soundBtn");
+  soundBtn.setAttribute("aria-pressed", String(Pop.getSound()));
+  soundBtn.innerHTML = Pop.getSound() ? "🔊 Sound" : "🔇 Sound";
+  soundBtn.addEventListener("click", function(){
+    var on = !Pop.getSound(); Pop.setSound(on);
+    this.setAttribute("aria-pressed", String(on));
+    this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
+  });
+
+  /* A real key press goes through the same button as a tap, so both count as
+     play for the daily plan. Enter or Space says the letter again. */
+  Pop.keys({
+    letter: function(ch){
+      hint.textContent = "⌨️ Press the key";
+      keyBtns[ch].click();
+    },
+    confirm: sayPrompt,
+    next: function(){ if(!locked){ locked = true; next(); } },
+    back: Pop.exitToHub
+  });
+
+  startLevel(firstOpenLevel());
+})();
+</script>
+</body>
+</html>

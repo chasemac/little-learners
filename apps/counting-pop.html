@@ -1,30 +1,50 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-US">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Counting Pop · Pop Learning</title>
 <link rel="stylesheet" href="../shared/pop.css" />
 <style>
-  /* counting card is a touch taller to fit the objects */
-  #card{ aspect-ratio:1/1.12; }
+  /* quick little taps must not zoom the page */
+  body{ touch-action:manipulation; }
+
+  /* the plate holds the things to count. It is not one big button like the
+     shared .card: every object on it is its own target. */
+  .plate{
+    width:min(92vw, 560px); border-radius:38px; padding:12px 14px 20px;
+    background:var(--c,#fa5252);
+    box-shadow:0 12px 0 var(--c-dark,#d23b3b), 0 24px 38px rgba(43,36,64,.24);
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .plate.pop{ animation:pop .42s cubic-bezier(.34,1.56,.64,1); }
   .numeral{
-    color:#fff; font-weight:700; line-height:.9;
+    color:#fff; font-weight:700; line-height:1;
     text-shadow:0 5px 0 rgba(0,0,0,.14);
-    font-size:clamp(3rem,16vw,5.5rem);
+    font-size:min(5.5rem, 18vw, 13vh);
   }
-  .dots{
-    display:flex; flex-wrap:wrap; gap:clamp(3px,1.2vw,7px);
-    justify-content:center; align-content:center;
-    max-width:90%; margin-top:8px;
+  .things{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+  .thing{
+    --cell:min(150px, 25vw, 21vh);
+    position:relative; border:none; cursor:pointer; padding:0;
+    width:var(--cell); height:var(--cell); border-radius:26%;
+    background:rgba(255,255,255,.3);
+    font-size:calc(var(--cell) * .62); line-height:1;
+    display:grid; place-items:center;
+    transition:transform .14s ease, background .14s ease;
   }
-  .dot{
-    font-size:clamp(1.1rem,5vw,1.9rem); line-height:1;
-    transform:scale(.7); opacity:.55;
-    transition:transform .18s cubic-bezier(.34,1.56,.64,1), opacity .18s ease;
+  .things[data-size="m"] .thing{ --cell:min(104px, 17vw, 13vh); }
+  .things[data-size="s"] .thing{ --cell:min(84px, 14.4vw, 10.5vh); }
+  .thing.counted{ background:#fff; }
+  .thing.hop{ animation:pop .3s cubic-bezier(.34,1.56,.64,1); }
+  .thing.again{ animation:wiggle .35s; }
+  @keyframes wiggle{ 0%,100%{ transform:translateX(0); } 30%{ transform:translateX(-6px); } 70%{ transform:translateX(6px); } }
+  .thing .tag{
+    position:absolute; right:-3px; bottom:-3px; min-width:1.5em; padding:.12em .3em;
+    border-radius:999px; background:var(--ink); color:#fff;
+    font-family:var(--font); font-weight:700; font-size:max(.85rem, calc(var(--cell) * .2)); line-height:1.2;
   }
-  .dot.lit{ transform:scale(1.25); opacity:1; }
-  .dot.on{ transform:scale(1); opacity:1; }
+  html[data-theme="studio"] .plate{ border-radius:12px; box-shadow:none; }
 </style>
 </head>
 <body>
@@ -33,32 +53,32 @@
       <a class="home" href="../index.html" aria-label="Back to all apps">🏠</a>
       <div class="titles">
         <h1>Counting&nbsp;<span>Pop</span></h1>
-        <p>Tap to count them out</p>
+        <p>Tap each one to count it</p>
       </div>
     </div>
     <div class="controls">
+      <button class="ctrl" id="rangeBtn">🔢 To 10</button>
       <button class="ctrl" id="shuffleBtn" aria-pressed="false" aria-label="Shuffle order">🔀 Shuffle</button>
       <button class="ctrl" id="soundBtn" aria-pressed="true" aria-label="Toggle sound">🔊 Sound</button>
     </div>
   </header>
 
   <main class="stage">
-    <button class="card" id="card" aria-label="Number card. Tap to count.">
-      <span class="numeral" id="numeral">1</span>
-      <div class="dots" id="dots" aria-hidden="true"></div>
-    </button>
-    <div class="label"><span class="word" id="word">one</span></div>
-    <div class="tap-hint">👆 tap the card to count along</div>
+    <div class="plate" id="plate">
+      <span class="numeral" id="numeral" aria-hidden="true">0</span>
+      <div class="things" id="things" role="group" aria-label="Things to count"></div>
+    </div>
+    <div class="label"><span class="word" id="word">Tap to count</span></div>
 
     <div class="nav">
       <button class="arrow" id="prevBtn" aria-label="Previous number">←</button>
-      <button class="say" id="countBtn" aria-label="Count it">🔢 Count it</button>
+      <button class="say" id="showBtn" aria-label="Show me how">👀 Show me</button>
       <button class="arrow" id="nextBtn" aria-label="Next number">→</button>
     </div>
   </main>
 
   <footer class="bottom">
-    <div class="counter" id="counter">1 / 20</div>
+    <div class="counter" id="counter">1 / 10</div>
     <div class="progress"><i id="bar"></i></div>
     <div class="rail" id="rail" aria-label="Jump to a number" role="group"></div>
   </footer>
@@ -72,93 +92,188 @@
 
   var WORDS = ["one","two","three","four","five","six","seven","eight","nine","ten",
     "eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen","twenty"];
-  var OBJECTS = ["🍎","⭐","🐟","🎈","🍓","🐤","🌸","🚗","🐞","🍊",
-    "🦋","🐠","🌼","🍇","🐧","🍪","🌟","🐬","🍉","🐝"];
-  var MAX = 20;
+  // picture, its name for one, its name for many
+  var THINGS = [
+    ["🍎","apple","apples"], ["⭐","star","stars"], ["🐟","fish","fish"], ["🎈","balloon","balloons"],
+    ["🍓","strawberry","strawberries"], ["🐤","chick","chicks"], ["🌸","flower","flowers"], ["🚗","car","cars"],
+    ["🐞","ladybug","ladybugs"], ["🍊","orange","oranges"], ["🦋","butterfly","butterflies"], ["🐠","fish","fish"],
+    ["🌼","daisy","daisies"], ["🍇","bunch of grapes","bunches of grapes"], ["🐧","penguin","penguins"],
+    ["🍪","cookie","cookies"], ["🌟","star","stars"], ["🐬","dolphin","dolphins"],
+    ["🍉","slice of watermelon","slices of watermelon"], ["🐝","bee","bees"]
+  ];
 
-  var order = WORDS.map(function(_,i){ return i; });  // index 0..19 -> number i+1
-  var pos = 0, shuffled = false, counting = false;
-  var card=$("card"), numeral=$("numeral"), dots=$("dots"), word=$("word"),
-      counter=$("counter"), bar=$("bar"), rail=$("rail");
-
-  for(var n=1; n<=MAX; n++){
-    (function(num){
-      var b = Pop.el("button", { text: String(num), "aria-label": "Go to " + num });
-      b.addEventListener("click", function(){ pos = order.indexOf(num-1); render(true); });
-      rail.appendChild(b);
-    })(n);
+  /* How high this child counts: the age band decides, until a grown-up picks. */
+  var RANGES = [5, 10, 20];
+  var BAND_RANGE = { pre: 5, found: 10 };
+  function startMax(){
+    var saved = Number(Pop.profile.read("countMax"));
+    if(RANGES.indexOf(saved) > -1) return saved;
+    return BAND_RANGE[Pop.profile.current().level] || 20;
   }
-  var railBtns = Array.prototype.slice.call(rail.children);
 
-  function num(){ return order[pos] + 1; }
+  var DOUBLE_TAP_MS = 600;   // a bounce of the same finger, not a second count
+  var NEXT_MS = 2400;        // long enough to hear "Three apples!"
+
+  var max = startMax(), order = [], pos = 0, shuffled = false;
+  var counted = 0, slips = 0, done = false, showing = false;
+  var timers = [];
+  var plate=$("plate"), numeral=$("numeral"), things=$("things"), word=$("word"),
+      counter=$("counter"), bar=$("bar"), rail=$("rail"), rangeBtn=$("rangeBtn");
+  var railBtns = [];
+
+  function later(fn, ms){ timers.push(setTimeout(fn, ms)); }
+  function stopTimers(){ timers.forEach(clearTimeout); timers = []; }
+  function replay(node, cls){ node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls); }
+
+  function value(){ return order[pos]; }
+  function thing(){ return THINGS[value() - 1]; }
+  function total(){ return WORDS[value() - 1] + " " + (value() === 1 ? thing()[1] : thing()[2]); }
+  function sentence(s){ return s.charAt(0).toUpperCase() + s.slice(1) + "!"; }
+
+  function setOrder(keep){
+    order = [];
+    for(var n=1; n<=max; n++) order.push(n);
+    if(shuffled) order = Pop.shuffle(order);
+    pos = shuffled ? 0 : Math.max(0, order.indexOf(keep));
+  }
+
+  function buildRail(){
+    rail.innerHTML = "";
+    railBtns = [];
+    for(var n=1; n<=max; n++){
+      (function(num){
+        var b = Pop.el("button", { text: String(num), "aria-label": "Go to " + num });
+        b.addEventListener("click", function(){ pos = order.indexOf(num); render(true); });
+        rail.appendChild(b);
+        railBtns.push(b);
+      })(n);
+    }
+  }
+
+  function paintRange(){
+    rangeBtn.textContent = "🔢 To " + max;
+    rangeBtn.setAttribute("aria-label", "To " + max + ". Press to change how high to count.");
+  }
+
+  /** Put every object back to "not counted yet". */
+  function resetCount(){
+    counted = 0; slips = 0; done = false;
+    numeral.textContent = "0";
+    word.textContent = "Tap to count";
+    Array.prototype.slice.call(things.children).forEach(function(b){
+      b.className = "thing";
+      b.removeAttribute("data-at");
+      b.setAttribute("aria-label", thing()[1]);
+      var tag = b.querySelector(".tag");
+      if(tag) tag.remove();
+    });
+  }
 
   function render(animate){
-    var value = num(), col = Pop.color(order[pos]), obj = OBJECTS[order[pos]];
-    card.style.setProperty("--c", col[0]);
-    card.style.setProperty("--c-dark", col[1]);
-    numeral.textContent = value;
-    word.textContent = WORDS[order[pos]];
-    Pop.nameCard(card, "Press Enter to count them.");
-    dots.innerHTML = "";
-    for(var i=0;i<value;i++){
-      dots.appendChild(Pop.el("span", { "class":"dot", text: obj }));
+    stopTimers();
+    Pop.cancel();
+    showing = false;
+    var n = value(), col = Pop.color(n - 1);
+    plate.style.setProperty("--c", col[0]);
+    plate.style.setProperty("--c-dark", col[1]);
+    things.innerHTML = "";
+    things.setAttribute("data-size", n <= 5 ? "l" : n <= 10 ? "m" : "s");
+    for(var i=0; i<n; i++){
+      var b = Pop.el("button", { "class":"thing" });
+      b.appendChild(Pop.el("span", { "aria-hidden":"true", text: thing()[0] }));
+      b.addEventListener("click", tap);
+      things.appendChild(b);
     }
-    counter.textContent = value + " / " + MAX;
-    bar.style.width = (value/MAX*100) + "%";
+    resetCount();
+    counter.textContent = n + " / " + max;
+    bar.style.width = (n/max*100) + "%";
     railBtns.forEach(function(b,i){
-      var on = ((i+1) === value);
+      var on = ((i+1) === n);
       b.classList.toggle("active", on);
       b.style.background = on ? Pop.shade(col[0], 0.46) : "#fff";
     });
-    if(animate){ card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop"); }
+    Pop.announce("Count the " + thing()[2] + ".");
+    if(animate) replay(plate, "pop");
   }
 
-  function count(){
-    if(counting) return;
-    counting = true;
-    var value = num();
-    var nodes = Array.prototype.slice.call(dots.children);
-    nodes.forEach(function(d){ d.classList.remove("on","lit"); });
-    var step = value <= 10 ? 480 : 320;
-    var seq = [];
-    nodes.forEach(function(d, i){
-      seq.push({ text: WORDS[i], gap: 40 });
-      setTimeout(function(){
-        d.classList.add("lit");
-        setTimeout(function(){ d.classList.remove("lit"); d.classList.add("on"); }, step*0.6);
-      }, i*step);
+  /** Count one object: the next number lands on it, on the plate and in the voice. */
+  function mark(b){
+    counted++;
+    b.classList.add("counted");
+    b.setAttribute("data-at", String(Date.now()));
+    b.setAttribute("aria-label", thing()[1] + ", counted " + counted);
+    b.appendChild(Pop.el("span", { "class":"tag", "aria-hidden":"true", text: String(counted) }));
+    replay(b, "hop");
+    numeral.textContent = String(counted);
+    word.textContent = WORDS[counted - 1];
+  }
+
+  function tap(){
+    if(done || showing) return;
+    if(this.classList.contains("counted")){
+      // one object, one number: a second go is a slip worth a gentle word
+      if(Date.now() - Number(this.getAttribute("data-at")) < DOUBLE_TAP_MS) return;
+      this.setAttribute("data-at", String(Date.now()));
+      slips++;
+      replay(this, "again");
+      Pop.speak("You counted that one.");
+      Pop.announce("You counted that one.");
+      return;
+    }
+    mark(this);
+    if(counted < value()){
+      Pop.speak(WORDS[counted - 1]);
+      Pop.announce(WORDS[counted - 1]);
+      return;
+    }
+    done = true;
+    word.textContent = total();
+    Pop.progress.record("count", String(value()), slips === 0);
+    Pop.sparkle(plate);
+    Pop.speakSeq([{ text: WORDS[counted - 1], gap: 250 }, { text: sentence(total()) }]);
+    Pop.announce(sentence(total()));
+    later(function(){ go(1); }, NEXT_MS);
+  }
+
+  /** Count them out for the child, then hand the same objects back. */
+  function show(){
+    if(showing) return;
+    stopTimers();
+    Pop.cancel();
+    resetCount();
+    showing = true;
+    var step = 750;
+    Array.prototype.slice.call(things.children).forEach(function(b, i){
+      later(function(){ mark(b); Pop.speak(WORDS[i]); }, i*step);
     });
-    // after counting all, announce the total
-    setTimeout(function(){
-      Pop.speak(WORDS[order[pos]] + "!");
-      Pop.sparkle(card);
-      counting = false;
-    }, value*step + 200);
-    Pop.speakSeq(seq.map(function(s){ return { text:s.text, gap: step-220>60 ? step-220 : 90 }; }));
+    later(function(){
+      Pop.speak(sentence(total()) + " Your turn!");
+      word.textContent = "Your turn!";
+    }, value()*step + 150);
+    later(function(){ showing = false; resetCount(); }, value()*step + 2200);
   }
 
-  function go(dir){ pos = (pos + dir + MAX) % MAX; render(true); }
+  function go(dir){ pos = (pos + dir + order.length) % order.length; render(true); }
 
-  card.addEventListener("click", function(){
-    card.classList.remove("pop"); void card.offsetWidth; card.classList.add("pop");
-    count();
-  });
-  $("countBtn").addEventListener("click", count);
+  $("showBtn").addEventListener("click", show);
   $("prevBtn").addEventListener("click", function(){ go(-1); });
   $("nextBtn").addEventListener("click", function(){ go(1); });
 
+  rangeBtn.addEventListener("click", function(){
+    var keep = value();
+    max = RANGES[(RANGES.indexOf(max) + 1) % RANGES.length];
+    Pop.profile.write("countMax", String(max));
+    paintRange();
+    buildRail();
+    setOrder(keep);
+    render(true);
+  });
+
   $("shuffleBtn").addEventListener("click", function(){
+    var keep = value();
     shuffled = !shuffled;
     this.setAttribute("aria-pressed", String(shuffled));
-    var currentIdx = order[pos];
-    if(shuffled){
-      order = Pop.shuffle(order);
-      if(order[0]===currentIdx && order.length>1){ var t=order[0]; order[0]=order[1]; order[1]=t; }
-      pos = 0;
-    }else{
-      order = WORDS.map(function(_,i){ return i; });
-      pos = order.indexOf(currentIdx);
-    }
+    setOrder(keep);
     render(true);
   });
 
@@ -171,16 +286,22 @@
     this.innerHTML = on ? "🔊 Sound" : "🔇 Sound";
   });
 
+  /* left / right move between numbers, Enter or Space counts the next object,
+     Escape goes back to the hub */
   Pop.keys({
     prev: function(){ go(-1); },
     next: function(){ go(1); },
-    confirm: count,
+    confirm: function(){
+      var b = things.querySelector(".thing:not(.counted)");
+      if(b) b.click();
+    },
     back: Pop.exitToHub
   });
-  render(false);
 
-  // a card game navigates without moving focus: say each new card
-  Pop.followCard(card);
+  paintRange();
+  buildRail();
+  setOrder(1);
+  render(false);
 })();
 </script>
 </body>

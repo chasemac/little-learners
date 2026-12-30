@@ -238,12 +238,12 @@ Deno.test("pool() handles one track, and no tracks", () => {
 
 Deno.test("explanations name the band and read like English", () => {
   const strong = run(() => true).result;
-  assert.match(strong.reason, /You read the Year 5-6 words easily/);
+  assert.match(strong.reason, /You read the Grades 5-6 words easily/);
   const weak = run(() => false).result;
   assert.match(weak.reason, /sounds and letters/);
   const numbers = run(() => true, "numbers").result;
   assert.match(numbers.reason, /number work/);
   const settled = run(knowsUpTo(1)).result;
-  assert.match(settled.reason, /Foundation/);
+  assert.match(settled.reason, /Kindergarten/);
   for (const r of [strong, weak, numbers, settled]) assert.ok(r.reason.endsWith("."));
 });
