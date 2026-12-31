@@ -15,6 +15,17 @@ import { chromium, webkit } from "playwright";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = path.join(ROOT, "browser-pictures");
 const PUBLIC = path.join(ROOT, "dist");
+const headerLines = fs.readFileSync(path.join(PUBLIC, "_headers"), "utf8").split("\n");
+const publicHeaders = Object.fromEntries(
+  headerLines.slice(1, headerLines.indexOf("/service-worker.js")).filter((line) => line.startsWith("  ")).map(
+    (line) => {
+      const colon = line.indexOf(":");
+      return [line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim()];
+    },
+  ),
+);
+assert.match(publicHeaders["cache-control"], /no-transform/);
+assert.match(publicHeaders["content-security-policy"], /connect-src 'self'/);
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -44,7 +55,11 @@ async function serve() {
       res.writeHead(404);
       return res.end();
     }
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream" });
+    res.writeHead(200, {
+      ...publicHeaders,
+      ...(p === "/service-worker.js" ? { "cache-control": "no-cache, no-transform" } : {}),
+      "content-type": TYPES[path.extname(file)] || "application/octet-stream",
+    });
     res.end(fs.readFileSync(file));
   });
   await new Promise((r) => srv.listen(0, "127.0.0.1", r));
@@ -76,7 +91,7 @@ function child(level) {
 async function run(screen) {
   const site = await serve();
   const browser = await screen.engine.launch();
-  const outside = new Set(), api = new Set(), scriptErrors = [];
+  const outside = new Set(), api = new Set(), scriptErrors = [], cspErrors = [];
   const ctx = await browser.newContext({
     viewport: { width: screen.w, height: screen.h },
     hasTouch: screen.touch,
@@ -89,6 +104,13 @@ async function run(screen) {
   ctx.setDefaultTimeout(10000);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => scriptErrors.push(e.message));
+  await page.exposeFunction("captureCspViolation", (directive) => cspErrors.push(directive));
+  await page.addInitScript(() =>
+    document.addEventListener(
+      "securitypolicyviolation",
+      (event) => window.captureCspViolation(event.violatedDirective),
+    )
+  );
   const press = (sel) => (screen.touch ? page.tap(sel) : page.click(sel));
   /** Tap the middle of something that never stops moving. The lit key pulses for as
       long as it waits, and page.tap would wait for it to stand still. The tap goes to
@@ -265,6 +287,7 @@ async function run(screen) {
   assert.deepEqual([...outside], [], "a page called another site");
   assert.deepEqual([...api], [], "the local-only app tried to use the API");
   assert.deepEqual(scriptErrors, [], "a page threw an error");
+  assert.deepEqual(cspErrors, [], "security policy blocked a site resource");
 }
 
 let failed = 0;
