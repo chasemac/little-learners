@@ -76,9 +76,18 @@ async function run(screen) {
   ctx.on("request", (r) => {
     if (/^https?:/.test(r.url()) && !r.url().startsWith(site.base)) outside.add(r.url());
   });
+  ctx.setDefaultTimeout(10000);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => scriptErrors.push(e.message));
   const press = (sel) => (screen.touch ? page.tap(sel) : page.click(sel));
+  /** Tap the middle of something that never stops moving. The lit key pulses for as
+      long as it waits, and page.tap would wait for it to stand still. The tap goes to
+      the spot on the screen, so anything covering the key would still fail this. */
+  async function pressMoving(sel) {
+    const b = await page.locator(sel).boundingBox();
+    const x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await (screen.touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  }
   const shot = (what) => page.screenshot({ path: path.join(OUT, `${screen.name}-${what}.png`) });
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("pop.p1.progress") || "{}"));
   /** Open a page as a child of this band, with nothing played yet. */
@@ -114,10 +123,36 @@ async function run(screen) {
     assert.ok(r.w >= min && r.h >= min, `${what}: ${sel} is too small ${JSON.stringify(r)}`);
   }
 
+  /** No two buttons or links sit on top of each other, and no label is cut off. */
+  async function apart(what) {
+    const bad = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("button, a[href]")].filter((n) => n.getClientRects().length);
+      const out = [];
+      all.forEach((a, i) => {
+        if (a.scrollWidth > a.clientWidth + 6 && !a.matches(".thing, .key")) {
+          out.push("cut off: " + a.outerHTML);
+        }
+        const p = a.getBoundingClientRect();
+        all.slice(i + 1).forEach((b) => {
+          if (a.contains(b)) return;
+          const q = b.getBoundingClientRect();
+          const w = Math.min(p.right, q.right) - Math.max(p.left, q.left);
+          const h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
+          if (w > 6 && h > 6) {
+            out.push(`overlap ${Math.round(w)}x${Math.round(h)}: ${a.outerHTML} ${b.outerHTML}`);
+          }
+        });
+      });
+      return out.slice(0, 5);
+    });
+    assert.deepEqual(bad, [], what);
+  }
+
   // the home page: the font is ours, and both games are there
   await as("found", "index.html");
   assert.ok(await page.evaluate(() => document.fonts.check('700 20px "Fredoka"')), "Fredoka did not load");
   assert.ok(await page.locator('main a[href="apps/key-pop.html"]').count(), "no Key Pop tile");
+  await apart("home");
   await shot("home");
 
   // Counting Pop: small range for the youngest, tap each object, saved, moves on
@@ -125,6 +160,7 @@ async function run(screen) {
   assert.equal(await page.locator("#rail button").count(), 5);
   await page.locator("#rail button").nth(2).click();
   await fits(".thing", 60, "count to 3");
+  await apart("count to 3");
   await press(".thing:nth-child(3)");
   await press(".thing:nth-child(1)");
   assert.equal(await page.textContent("#numeral"), "2");
@@ -139,12 +175,14 @@ async function run(screen) {
   await page.waitForTimeout(500);
   await shot("count-20");
   await fits(".thing", 44, "count to 20", screen.h < 700);
+  await apart("count to 20");
 
   // Key Pop with no keyboard: the youngest tap the lit key
   await as("pre", "apps/key-pop.html");
   await page.waitForTimeout(500);
   await fits(".key", screen.w < 500 ? 30 : 44, "keyboard");
-  await press(".key.glow");
+  await apart("keyboard page");
+  await pressMoving(".key.glow");
   assert.equal(Object.keys((await saved()).keys).length, 1, "a tapped key did not save");
   await shot("keys-touch");
   // and with one: right key, wrong key, then a word
