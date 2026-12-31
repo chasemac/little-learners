@@ -1,3 +1,8 @@
+> **About this repo:** Little Learners is a copy of [Pop Learning](https://github.com/jclyons52/pop-learning)
+> by Joey Lyons (MIT License), with its full git history kept. The original
+> `LICENSE` and copyright notice are unchanged. It also bundles Kazuhiko Arase's
+> QR code generator (`shared/qrcode.js`, MIT License). Many thanks to both authors.
+
 # 🌟 Pop Learning
 
 Reading and number games for children from 3 to 12 — five age bands on one plan
