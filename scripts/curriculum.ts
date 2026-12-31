@@ -166,8 +166,8 @@ export function renderCurriculum(core: any = C): string {
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Curriculum map · Pop Learning</title>
-<meta name="description" content="What Pop Learning teaches, in what order, for each age band — stages, games, the skill each targets and the rule for mastery." />
+<title>Curriculum map · Little Learners</title>
+<meta name="description" content="What Little Learners teaches, in what order, for each age band — stages, games, the skill each targets and the rule for mastery." />
 <style>${CSS}</style>
 </head>
 <body>

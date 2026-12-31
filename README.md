@@ -3,7 +3,7 @@
 > `LICENSE` and copyright notice are unchanged. It also bundles Kazuhiko Arase's
 > QR code generator (`shared/qrcode.js`, MIT License). Many thanks to both authors.
 
-# 🌟 Pop Learning
+# 🌟 Little Learners
 
 > **What is different here:** US English voices come first, the font is stored on the site, the
 > Grown-up Corner opens offline, Counting Pop is counted by tapping each object, and there is a typing
@@ -14,12 +14,11 @@
 Reading and number games for children from 3 to 12 — five age bands on one plan
 engine, free for anyone to use.
 
-**▶️ Play it: https://jclyons52.github.io/pop-learning/**
+**Original Pop Learning demo:** https://jclyons52.github.io/pop-learning/
 
 **Free. Works offline. No ads. No sign-up to play.** Everything runs in the
 browser and can be **installed as an app** on a phone, tablet or computer — no
-app store, no account needed. An optional free grown-up account exists only to
-watch progress from another device; the games never ask a child for anything.
+app store, no account needed. The guest-only static trial keeps every profile and its progress on the device. Optional parent accounts and device sync are not part of this trial.
 
 Its first job was reading for a child in prep. Its second job is a platform: the
 same engine runs Year 5-6 comprehension and fractions, so a family can grow with
@@ -151,7 +150,23 @@ Teaching a class? `/dashboard/class` issues one 6-character **class code** for
 the account. A child enters it once on their device and is added to the class
 list under their own profile name — no typing by the teacher.
 
-### How progress sync works
+### Little Learners family trial
+
+This copy is local-only: the browser has no classroom linking or progress sync.
+The optional upstream Deno classroom server remains in the source for reference
+but is not bundled or supported by the family trial.
+
+Build a static package with `deno task build:static` (Deno 2), or
+`node --experimental-strip-types scripts/build-static.ts` (Node 22+).
+Only the offline asset list, service worker, and license notices are shipped to
+`dist/`. Cloudflare Workers Static Assets targets **games.mcelroys.info** via
+`wrangler.jsonc`, with the workers.dev and preview URLs disabled. No backend,
+accounts, secrets, or API routes are required. Deploy only after review and an
+explicit decision about public or private access. No automatic deployment is
+configured by this package. The trial is excluded from search indexing; that is
+not access control.
+
+### How upstream classroom sync worked (not enabled in this copy)
 
 - On a device, background progress is stored in `localStorage` (fully offline).
 - One tablet, several children: each **device profile** keeps its own

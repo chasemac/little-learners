@@ -29,11 +29,11 @@
     var modal = Pop.el("div", {
       "class": "pop-modal pop-share-modal",
       role: "dialog",
-      "aria-label": "Share Pop Learning",
+      "aria-label": "Share Little Learners",
       "aria-modal": "true",
     });
 
-    modal.appendChild(Pop.el("h2", { text: "📱 Share Pop Learning" }));
+    modal.appendChild(Pop.el("h2", { text: "📱 Share Little Learners" }));
     modal.appendChild(Pop.el("p", {
       "class": "pop-modal-hint",
       text: "Scan this code with a phone to open the app — great for sending to other parents and teachers.",

@@ -1,7 +1,7 @@
 // Plays the pages this copy changed in real browser engines, at tablet and phone
 // sizes, with the site's server running and then switched off.
 //   npm install --no-save playwright@1 && npx playwright install --with-deps chromium webkit
-//   node tests/browser/trial.mjs            (pictures land in browser-pictures/)
+//   deno task build:static && node tests/browser/trial.mjs (pictures in browser-pictures/)
 // It is kept apart from `deno task all` on purpose: the day-to-day checks still
 // install nothing. WebKit here is Safari's engine on Linux, not an iPad: sound,
 // the Home Screen app and a real iPad keyboard still need a person to try them.
@@ -14,6 +14,7 @@ import { chromium, webkit } from "playwright";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = path.join(ROOT, "browser-pictures");
+const PUBLIC = path.join(ROOT, "dist");
 fs.mkdirSync(OUT, { recursive: true });
 const TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -28,10 +29,18 @@ const TYPES = {
 /** A plain static server that can be switched off for good: that is "offline". */
 async function serve() {
   const srv = http.createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    const u = new URL(req.url, "http://x");
+    let p = decodeURIComponent(u.pathname);
+    // Match Cloudflare's canonical HTML routes; test the packaged assets only.
+    if (p.endsWith(".html") && fs.existsSync(path.join(PUBLIC, p))) {
+      const canonical = p.endsWith("/index.html") ? p.slice(0, -10) : p.slice(0, -5);
+      res.writeHead(307, { location: canonical + u.search });
+      return res.end();
+    }
     if (p.endsWith("/")) p += "index.html";
-    const file = path.join(ROOT, p);
-    if (!file.startsWith(ROOT) || !fs.existsSync(file)) {
+    else if (!path.extname(p) && fs.existsSync(path.join(PUBLIC, p + ".html"))) p += ".html";
+    const file = path.join(PUBLIC, p);
+    if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       res.writeHead(404);
       return res.end();
     }
@@ -67,7 +76,7 @@ function child(level) {
 async function run(screen) {
   const site = await serve();
   const browser = await screen.engine.launch();
-  const outside = new Set(), scriptErrors = [];
+  const outside = new Set(), api = new Set(), scriptErrors = [];
   const ctx = await browser.newContext({
     viewport: { width: screen.w, height: screen.h },
     hasTouch: screen.touch,
@@ -75,6 +84,7 @@ async function run(screen) {
   });
   ctx.on("request", (r) => {
     if (/^https?:/.test(r.url()) && !r.url().startsWith(site.base)) outside.add(r.url());
+    if (new URL(r.url()).pathname.startsWith("/api/")) api.add(r.url());
   });
   ctx.setDefaultTimeout(10000);
   const page = await ctx.newPage();
@@ -155,8 +165,16 @@ async function run(screen) {
   await apart("home");
   await shot("home");
 
+  // A stale linked identifier cannot opt a family profile into sync.
+  await page.evaluate(() => {
+    localStorage.setItem("pop.p1.studentId", "synthetic-not-a-real-student");
+    window.dispatchEvent(new Event("online"));
+  });
+  await page.goto(site.base + "parent.html");
+  assert.equal(await page.locator("#linkPanel").count(), 0);
   // Counting Pop: small range for the youngest, tap each object, saved, moves on
   await as("pre", "apps/counting-pop.html");
+  await page.evaluate(() => localStorage.setItem("pop.p1.studentId", "synthetic-not-a-real-student"));
   assert.equal(await page.locator("#rail button").count(), 5);
   await page.locator("#rail button").nth(2).click();
   await fits(".thing", 60, "count to 3");
@@ -174,7 +192,8 @@ async function run(screen) {
   await page.locator("#rail button").nth(19).click();
   await page.waitForTimeout(500);
   await shot("count-20");
-  await fits(".thing", 44, "count to 20", screen.h < 700);
+  await fits(".thing", 44, "count to 20");
+  await fits(".nav button", 44, "count to 20 navigation");
   await apart("count to 20");
 
   // Key Pop with no keyboard: the youngest tap the lit key
@@ -217,6 +236,12 @@ async function run(screen) {
     }));
     assert.ok(ok.title && ok.styled && ok.pop && ok.parent, `offline ${p}: ${JSON.stringify(ok)}`);
   }
+  // A canonical location never visited before must resolve its own cached HTML,
+  // not silently fall back to the home page.
+  await page.goto(site.base + "apps/counting-pop?direct=1");
+  assert.equal(await page.locator("#rail button").count(), 10);
+  await page.goto(site.base + "parent");
+  assert.equal(await page.title(), "Grown-up Corner · Little Learners");
   await page.goto(site.base + "parent.html");
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.evaluate(() => document.fonts.check('700 20px "Fredoka"')), "font missing offline");
@@ -227,6 +252,7 @@ async function run(screen) {
 
   await browser.close();
   assert.deepEqual([...outside], [], "a page called another site");
+  assert.deepEqual([...api], [], "the local-only app tried to use the API");
   assert.deepEqual(scriptErrors, [], "a page threw an error");
 }
 
