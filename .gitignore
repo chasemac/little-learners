@@ -4,3 +4,7 @@ __pycache__/
 node_modules/
 cookies.txt
 browser-pictures/
+
+dist/
+
+.wrangler/

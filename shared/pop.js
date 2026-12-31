@@ -182,10 +182,6 @@
       lsSet(CURRENT_KEY, p.id);
       applySavedVoice(); // each child can have their own voice
       applyTheme(); // …and their own look, from their band or an override
-      // A shared tablet: switching child switches which student the dashboard
-      // hears from, so hand the newly selected profile's own numbers over now
-      // rather than waiting for their next answer.
-      syncProgress();
       return p;
     },
     create: function (name, avatar, band, level) {
@@ -518,83 +514,6 @@
       return null;
     }
   }
-  /** What the dashboard gets: this profile's own progress AND the numbers the
-      grown-up pages read from (activity, streak, seconds played, band, stage
-      pins). One request per change, so a shared tablet's second child can never
-      push the first child's mirror over the top of their own record.
-      @returns {any} */
-  function syncBody(progress) {
-    var prof = currentProfile();
-    var streak = readJsonPart("streak");
-    return {
-      progress: progress || loadProgress(),
-      activity: readJsonPart("activity") || {},
-      time: readJsonPart("time") || {},
-      overrides: readJsonPart("overrides") || {},
-      streak: streak && typeof streak === "object" ? streak : null,
-      level: prof ? prof.level : null,
-    };
-  }
-  /** @param {any} [p] the progress map just written */
-  function syncProgress(p) {
-    if (!navigator.onLine) return;
-    var studentId = readPart("studentId");
-    if (!studentId) return; // Only sync if linked to a dashboard!
-
-    fetch("/api/sync", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Student-ID": studentId,
-      },
-      body: JSON.stringify(syncBody(p)),
-    }).catch(function () {});
-  }
-
-  // Re-sync when connectivity returns so offline play still reaches the
-  // dashboard. Best-effort; fires once per reconnection.
-  function armOnlineResync() {
-    if (!("addEventListener" in window)) return;
-    window.addEventListener("online", function () {
-      syncProgress(loadProgress());
-    });
-  }
-  armOnlineResync();
-
-  function linkDevice(code, callback) {
-    var prof = currentProfile();
-    fetch("/api/link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      // A class code needs a name to put on the teacher's list; the profile's
-      // own name is what the child is called on this device, so it is the
-      // honest default. A four-letter personal code ignores it.
-      body: JSON.stringify({ code: code, name: prof ? prof.name : "" }),
-    })
-      .then(function (res) {
-        if (res.ok) return res.json();
-        // Read the server's own words: "class is full" and "too many tries"
-        // are things a grown-up can act on, and calling them all "invalid code"
-        // sends them looking for the wrong problem.
-        return res.json().then(
-          function (data) {
-            throw new Error((data && data.error) || "Invalid link code");
-          },
-          function () {
-            throw new Error("Invalid link code");
-          },
-        );
-      })
-      .then(function (data) {
-        writePart("studentId", data.studentId);
-        syncProgress(loadProgress()); // Sync existing progress immediately
-        if (callback) callback(null, data);
-      })
-      .catch(function (err) {
-        if (callback) callback(err.message);
-      });
-  }
-
   function recordProgress(game, key, correct) {
     try {
       var p = loadProgress();
@@ -605,7 +524,6 @@
       p[game][key] = e;
       writePart("progress", JSON.stringify(p));
       renderHud(); // studio keeps the score/accuracy line live
-      syncProgress(p);
     } catch (e) {}
   }
   function totalCorrect(p) {
@@ -690,8 +608,6 @@
     if (/google/i.test(n)) s += 40;
     if (/microsoft/i.test(n)) s += 22;
     if (ROBOTIC.test(n) || /eloquence/i.test(v.voiceURI || "")) s -= 100;
-    // a voice that lives on a server sends the words out and goes quiet offline
-    if (v.localService === false) s -= 100;
     if (SILLY.test(n)) s -= 1000;
     return s;
   }
@@ -699,7 +615,8 @@
   function englishVoices() {
     if (!("speechSynthesis" in window)) return [];
     var vs = speechSynthesis.getVoices().filter(function (v) {
-      return /^en/i.test(v.lang);
+      // Do not send children's prompts to the browser's remote speech service.
+      return v.localService === true && /^en/i.test(v.lang);
     });
     return vs.sort(function (a, b) {
       return scoreVoice(b) - scoreVoice(a);
@@ -708,11 +625,11 @@
 
   function pickVoice() {
     if (!("speechSynthesis" in window)) return;
-    var vs = speechSynthesis.getVoices();
+    var vs = englishVoices();
     var byName = savedVoiceName && vs.filter(function (v) {
       return v.name === savedVoiceName;
     })[0];
-    voice = byName || englishVoices()[0] || vs[0] || null;
+    voice = byName || vs[0] || null;
   }
   if ("speechSynthesis" in window) {
     pickVoice();
@@ -722,6 +639,11 @@
     };
   }
   function setVoiceName(name) {
+    if (
+      !englishVoices().some(function (v) {
+        return v.name === name;
+      })
+    ) return;
     savedVoiceName = name;
     writePart("voice", name);
     pickVoice();
@@ -740,10 +662,13 @@
   }
 
   function utter(text, opts) {
+    // No unknown/default voice: it may be remote even if it speaks English.
+    pickVoice();
+    if (!voice || voice.localService !== true) return null;
     opts = opts || {};
     var u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.lang = voice ? voice.lang : "en-US";
+    u.voice = voice;
+    u.lang = voice.lang;
     u.rate = opts.rate || 0.85;
     u.pitch = opts.pitch == null ? 1.12 : opts.pitch;
     return u;
@@ -751,7 +676,8 @@
   function speak(text, opts) {
     if (!soundOn || !("speechSynthesis" in window) || !text) return;
     cancel();
-    speechSynthesis.speak(utter(text, opts));
+    var u = utter(text, opts);
+    if (u) speechSynthesis.speak(u);
   }
   /* ---------- phoneme audio: recorded clip if available, else TTS ---------- */
   // Clean phonics needs recorded clips (device TTS can't make pure phonemes).
@@ -797,7 +723,8 @@
   function sampleVoice() {
     if (!("speechSynthesis" in window)) return;
     cancel();
-    speechSynthesis.speak(utter("Hi! I'm your reading helper. The cat sat on the mat.", { rate: 0.9 }));
+    var u = utter("Hi! I'm your reading helper. The cat sat on the mat.", { rate: 0.9 });
+    if (u) speechSynthesis.speak(u);
   }
   /* Speak a list of parts in order, with optional gaps — used for blending and
      for reading a passage sentence by sentence.
@@ -813,6 +740,7 @@
       if (seqGen !== mine || i >= parts.length || !soundOn) return;
       var p = parts[i++];
       var u = utter(p.text, p);
+      if (!u) return;
       if (typeof p.onstart === "function") u.onstart = p.onstart;
       u.onend = function () {
         if (seqGen !== mine) return; // cancelled mid-part: do not chain on
@@ -1257,7 +1185,7 @@
       return el("meta", { name: "apple-mobile-web-app-status-bar-style", content: "default" });
     });
     ensure('meta[name="apple-mobile-web-app-title"]', function () {
-      return el("meta", { name: "apple-mobile-web-app-title", content: "Pop Learning" });
+      return el("meta", { name: "apple-mobile-web-app-title", content: "Little Learners" });
     });
 
     if ("serviceWorker" in navigator && location.protocol !== "file:") {
@@ -1280,13 +1208,16 @@
     voiceListEl.innerHTML = "";
     if (!list.length) {
       voiceListEl.appendChild(
-        el("p", { "class": "pop-modal-hint", text: "No voices found on this device yet." }),
+        el("p", {
+          "class": "pop-modal-hint",
+          text: "No offline English voice is available. Install one in device settings to hear the games.",
+        }),
       );
       return;
     }
     list.forEach(function (v) {
       var row = el("button", { "class": "pop-voice-row" + (v.name === cur ? " sel" : "") });
-      var tag = (v.lang || "") + (v.localService ? " · offline" : " · online");
+      var tag = (v.lang || "") + " · offline";
       row.innerHTML = "<span>" + v.name + "</span><small>" + tag + "</small>";
       row.addEventListener("click", function () {
         setVoiceName(v.name);
@@ -1323,7 +1254,8 @@
     modal.appendChild(
       el("p", {
         "class": "pop-modal-hint",
-        text: "Tap a voice to hear it — your choice is saved for every game.",
+        text:
+          "Only offline English voices are listed. Tap to hear a voice; your choice is saved for every game.",
       }),
     );
     voiceListEl = el("div", { "class": "pop-voice-list" });
@@ -1431,8 +1363,7 @@
     var SAMPLE_MS = 5000;
     var FLUSH_SECS = 15;
     var KEEP_DAYS = 14;
-    var SYNC_EVERY_MS = 60000; // at most one extra sync a minute for the minutes
-    var pending = 0, lastSync = 0;
+    var pending = 0;
     function flush() {
       if (pending <= 0) return;
       try {
@@ -1447,13 +1378,6 @@
           if (oldest) delete t[oldest];
         }
         writePart("time", JSON.stringify(t));
-        // Minutes are the one number a grown-up watches while the child plays,
-        // so hand them over as we go — but no more than once a minute, or a
-        // long session would post on every 15-second flush.
-        if (Date.now() - lastSync > SYNC_EVERY_MS) {
-          lastSync = Date.now();
-          syncProgress(loadProgress());
-        }
       } catch (e) {}
     }
     function visible() {
@@ -1516,7 +1440,6 @@
       record: recordProgress,
       totalCorrect: totalCorrect,
       reset: resetProgress,
-      linkDevice: linkDevice,
     },
     activity: {
       all: loadActivity,

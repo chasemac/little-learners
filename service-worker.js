@@ -2,11 +2,11 @@
    Precaches the whole suite so it runs offline once installed. */
 "use strict";
 
-var VERSION = "pop-v20";
+var VERSION = "pop-v21";
 // ASSETS_HASH is a digest of every precached file, written by `deno task stamp`.
 // Because the cache name includes it, the cache busts automatically whenever
 // any asset changes — CI fails if this is stale (see scripts/validate.ts).
-var ASSETS_HASH = "dbec4ba8d2";
+var ASSETS_HASH = "e89536ad5d";
 var CACHE = "pop-cache-" + VERSION + "-" + ASSETS_HASH;
 
 // All paths are relative to this script (the repo root).
@@ -100,20 +100,31 @@ var PRECACHE = [
 // stored that way would leave the page dead offline. Store the body plainly.
 function plain(res) {
   if (!res.redirected) return res;
-  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
 }
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE).then(function (cache) {
-      // best-effort: don't fail the whole install if one item 404s
+      // An incomplete release must not replace the last working offline version.
       return Promise.all(PRECACHE.map(function (url) {
-        return fetch(new Request(url, { cache: "reload" })).then(function (res) {
-          if (res && res.ok) return cache.put(url, plain(res));
-        }).catch(function () {});
+        return fetch(new Request(url, { cache: "reload" })).then(
+          function (res) {
+            if (!res || !res.ok) {
+              throw new Error("Missing offline asset: " + url);
+            }
+            return cache.put(url, plain(res));
+          },
+        );
       }));
-    }).then(function () {
-      return self.skipWaiting();
+    }).catch(function (error) {
+      return caches.delete(CACHE).then(function () {
+        throw error;
+      });
     }),
   );
 });
@@ -122,7 +133,7 @@ self.addEventListener("activate", function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        if (k !== CACHE) return caches.delete(k);
+        if (k !== CACHE && k.startsWith("pop-cache-")) return caches.delete(k);
       }));
     }).then(function () {
       return self.clients.claim();
@@ -151,7 +162,19 @@ self.addEventListener("fetch", function (e) {
     e.respondWith(
       // A page is the same page whatever its query says: "placement.html?new=1"
       // must open offline from the stored "placement.html".
-      caches.match(req, { ignoreSearch: req.mode === "navigate" }).then(function (hit) {
+      caches.open(CACHE).then(function (cache) {
+        return cache.match(req, { ignoreSearch: req.mode === "navigate" }).then(function (hit) {
+          if (
+            hit || req.mode !== "navigate" || url.pathname.endsWith("/") ||
+            url.pathname.endsWith(".html")
+          ) return hit;
+          // Static Assets serves foo.html at /foo (and redirects /foo.html).
+          // A bookmarked canonical URL must work offline, even on its first visit.
+          var alias = new URL(url.href);
+          alias.pathname += ".html";
+          return cache.match(alias.href, { ignoreSearch: true });
+        });
+      }).then(function (hit) {
         if (hit) return hit;
         return fetch(req).then(function (res) {
           if (res && res.ok) {
@@ -163,7 +186,11 @@ self.addEventListener("fetch", function (e) {
           return res;
         }).catch(function () {
           // offline navigation fallback -> the hub
-          if (req.mode === "navigate") return caches.match("index.html");
+          if (req.mode === "navigate") {
+            return caches.open(CACHE).then(function (cache) {
+              return cache.match("index.html");
+            });
+          }
         });
       }),
     );

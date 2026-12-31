@@ -25,7 +25,9 @@ jobs:
           npx playwright install --with-deps chromium webkit
 
       - name: Play the pages, online and offline
-        run: node tests/browser/trial.mjs
+        run: |
+          node --experimental-strip-types scripts/build-static.ts
+          node tests/browser/trial.mjs
 
       - name: Keep the pictures
         if: always()

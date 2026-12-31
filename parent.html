@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Grown-up Corner · Pop Learning</title>
+<title>Grown-up Corner · Little Learners</title>
 <link rel="stylesheet" href="shared/pop.css" />
 <link rel="stylesheet" href="shared/parent-ui.css" />
 <style>
@@ -233,50 +233,6 @@
 
 
 
-    <!-- report a bug -->
-    <style>
-      .report-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        border: none;
-        cursor: pointer;
-        text-decoration: none;
-        font-family: var(--font);
-        font-weight: 700;
-        font-size: 1rem;
-        color: #fff;
-        background: var(--ink);
-        border-radius: 999px;
-        padding: 12px 20px;
-        box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
-      }
-      .report-btn:active {
-        transform: translateY(4px);
-        box-shadow: 0 0 0 rgba(0, 0, 0, 0.25);
-      }
-    </style>
-    <section class="panel">
-      <h2>🐞 Report a bug</h2>
-      <p class="sub">
-        Something not working? This opens a GitHub issue pre-filled with the details (you'll need a
-        free GitHub account). Nothing is sent automatically — you review it and hit submit.
-      </p>
-      <a class="report-btn" id="bugBtn" target="_blank" rel="noopener">🐞 Report a bug</a>
-    </section>
-
-    <section class="panel" id="linkPanel">
-      <h2>🔗 Link to Dashboard</h2>
-      <p class="sub">
-        Enter this child's 4-letter code from the Parent/Teacher Dashboard — or your teacher's 6-character class code — to sync what they do here to the cloud.
-      </p>
-      <div style="display: flex; gap: 10px; margin-top: 10px;">
-        <input type="text" id="linkCodeInput" placeholder="e.g. ABCD" style="padding: 10px; font-size: 1.2rem; text-transform: uppercase; width: 120px; text-align: center; border-radius: 8px; border: 1px solid #ccc;" maxlength="6">
-        <button id="linkBtn" style="padding: 10px 20px; background: var(--c1); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold;">Link Device</button>
-      </div>
-      <p id="linkStatus" style="margin-top: 10px; font-weight: bold; color: green;"></p>
-    </section>
-
     <!-- 5) reset -->
     <div class="reset-row">
       <button class="reset" id="resetBtn">🧹 Reset all progress</button>
@@ -309,39 +265,6 @@
     location.reload();
   });
   
-  /* ---- 6) link device ---- */
-  var linkInput = Pop.$("linkCodeInput");
-  var linkBtn = Pop.$("linkBtn");
-  var linkStatus = Pop.$("linkStatus");
-  
-  if (Pop.profile.read("studentId")) {
-    linkInput.style.display = "none";
-    linkBtn.style.display = "none";
-    linkStatus.textContent = "✅ This child is linked and syncing to the Dashboard!";
-  }
-  
-  linkBtn.addEventListener("click", function(){
-    var code = linkInput.value.trim().toUpperCase();
-    if (code.length !== 4 && code.length !== 6) return; // child code, or a class code
-    linkBtn.textContent = "Linking...";
-    linkBtn.disabled = true;
-    
-    Pop.progress.linkDevice(code, function(err, data) {
-      linkBtn.textContent = "Link Device";
-      linkBtn.disabled = false;
-      if (err) {
-        linkStatus.style.color = "red";
-        linkStatus.textContent = "Error: " + err;
-      } else {
-        linkInput.style.display = "none";
-        linkBtn.style.display = "none";
-        linkStatus.style.color = "green";
-        linkStatus.textContent = data && data.viaClass
-          ? "✅ Joined the class as " + (data.name || "this child") + "!"
-          : "✅ Linked successfully — this child's progress syncs now.";
-      }
-    });
-  });
 })();
 </script>
 <script>
@@ -618,34 +541,6 @@
   });
 })();
 </script>
-<script>
-(function(){
-  "use strict";
-  var btn = document.getElementById("bugBtn");
-  if(!btn) return;
-  var REPO = "chasemac/little-learners"; // problems with this copy are not the original author's to fix
-  var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone;
-  var voice = (window.Pop && Pop.currentVoiceName && Pop.currentVoiceName()) || "default";
-  var soundOn = (window.Pop && Pop.getSound) ? Pop.getSound() : true;
-  var body = [
-    "**What went wrong?**", "", "(describe what happened)", "",
-    "**Which game?**", "", "(e.g. Sound It Out)", "",
-    "**What did you expect to happen?**", "", "",
-    "**Steps to reproduce**", "1. ", "2. ", "",
-    "---",
-    "_Auto-filled — please keep, it helps with debugging:_",
-    "- Browser: " + navigator.userAgent,
-    "- Screen: " + window.innerWidth + "×" + window.innerHeight + " @" + (window.devicePixelRatio || 1) + "x",
-    "- Installed app: " + (standalone ? "yes" : "no"),
-    "- Language: " + navigator.language,
-    "- Voice: " + voice + " · sound " + (soundOn ? "on" : "off"),
-    "- When: " + new Date().toISOString()
-  ].join("\n");
-  btn.href = "https://github.com/" + REPO + "/issues/new" +
-    "?labels=bug" +
-    "&title=" + encodeURIComponent("Bug: ") +
-    "&body=" + encodeURIComponent(body);
-})();
-</script>
+
 </body>
 </html>
