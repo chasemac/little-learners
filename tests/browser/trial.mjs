@@ -172,6 +172,17 @@ async function run(screen) {
   });
   await page.goto(site.base + "parent.html");
   assert.equal(await page.locator("#linkPanel").count(), 0);
+  assert.equal(
+    await page.locator('a[href^="http"], #bugBtn').count(),
+    0,
+    "a child-accessible external link remains in the grown-up area",
+  );
+  assert.ok(
+    await page.evaluate(() =>
+      Pop.englishVoices().every((v) => v.localService === true && /^en/i.test(v.lang))
+    ),
+    "remote voice exposed",
+  );
   // Counting Pop: small range for the youngest, tap each object, saved, moves on
   await as("pre", "apps/counting-pop.html");
   await page.evaluate(() => localStorage.setItem("pop.p1.studentId", "synthetic-not-a-real-student"));

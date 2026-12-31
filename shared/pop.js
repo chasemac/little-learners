@@ -608,8 +608,6 @@
     if (/google/i.test(n)) s += 40;
     if (/microsoft/i.test(n)) s += 22;
     if (ROBOTIC.test(n) || /eloquence/i.test(v.voiceURI || "")) s -= 100;
-    // a voice that lives on a server sends the words out and goes quiet offline
-    if (v.localService === false) s -= 100;
     if (SILLY.test(n)) s -= 1000;
     return s;
   }
@@ -617,7 +615,8 @@
   function englishVoices() {
     if (!("speechSynthesis" in window)) return [];
     var vs = speechSynthesis.getVoices().filter(function (v) {
-      return /^en/i.test(v.lang);
+      // Do not send children's prompts to the browser's remote speech service.
+      return v.localService === true && /^en/i.test(v.lang);
     });
     return vs.sort(function (a, b) {
       return scoreVoice(b) - scoreVoice(a);
@@ -626,11 +625,11 @@
 
   function pickVoice() {
     if (!("speechSynthesis" in window)) return;
-    var vs = speechSynthesis.getVoices();
+    var vs = englishVoices();
     var byName = savedVoiceName && vs.filter(function (v) {
       return v.name === savedVoiceName;
     })[0];
-    voice = byName || englishVoices()[0] || vs[0] || null;
+    voice = byName || vs[0] || null;
   }
   if ("speechSynthesis" in window) {
     pickVoice();
@@ -640,6 +639,11 @@
     };
   }
   function setVoiceName(name) {
+    if (
+      !englishVoices().some(function (v) {
+        return v.name === name;
+      })
+    ) return;
     savedVoiceName = name;
     writePart("voice", name);
     pickVoice();
@@ -658,10 +662,13 @@
   }
 
   function utter(text, opts) {
+    // No unknown/default voice: it may be remote even if it speaks English.
+    pickVoice();
+    if (!voice || voice.localService !== true) return null;
     opts = opts || {};
     var u = new SpeechSynthesisUtterance(text);
-    if (voice) u.voice = voice;
-    u.lang = voice ? voice.lang : "en-US";
+    u.voice = voice;
+    u.lang = voice.lang;
     u.rate = opts.rate || 0.85;
     u.pitch = opts.pitch == null ? 1.12 : opts.pitch;
     return u;
@@ -669,7 +676,8 @@
   function speak(text, opts) {
     if (!soundOn || !("speechSynthesis" in window) || !text) return;
     cancel();
-    speechSynthesis.speak(utter(text, opts));
+    var u = utter(text, opts);
+    if (u) speechSynthesis.speak(u);
   }
   /* ---------- phoneme audio: recorded clip if available, else TTS ---------- */
   // Clean phonics needs recorded clips (device TTS can't make pure phonemes).
@@ -715,7 +723,8 @@
   function sampleVoice() {
     if (!("speechSynthesis" in window)) return;
     cancel();
-    speechSynthesis.speak(utter("Hi! I'm your reading helper. The cat sat on the mat.", { rate: 0.9 }));
+    var u = utter("Hi! I'm your reading helper. The cat sat on the mat.", { rate: 0.9 });
+    if (u) speechSynthesis.speak(u);
   }
   /* Speak a list of parts in order, with optional gaps — used for blending and
      for reading a passage sentence by sentence.
@@ -731,6 +740,7 @@
       if (seqGen !== mine || i >= parts.length || !soundOn) return;
       var p = parts[i++];
       var u = utter(p.text, p);
+      if (!u) return;
       if (typeof p.onstart === "function") u.onstart = p.onstart;
       u.onend = function () {
         if (seqGen !== mine) return; // cancelled mid-part: do not chain on
@@ -1198,13 +1208,16 @@
     voiceListEl.innerHTML = "";
     if (!list.length) {
       voiceListEl.appendChild(
-        el("p", { "class": "pop-modal-hint", text: "No voices found on this device yet." }),
+        el("p", {
+          "class": "pop-modal-hint",
+          text: "No offline English voice is available. Install one in device settings to hear the games.",
+        }),
       );
       return;
     }
     list.forEach(function (v) {
       var row = el("button", { "class": "pop-voice-row" + (v.name === cur ? " sel" : "") });
-      var tag = (v.lang || "") + (v.localService ? " · offline" : " · online");
+      var tag = (v.lang || "") + " · offline";
       row.innerHTML = "<span>" + v.name + "</span><small>" + tag + "</small>";
       row.addEventListener("click", function () {
         setVoiceName(v.name);
@@ -1241,7 +1254,8 @@
     modal.appendChild(
       el("p", {
         "class": "pop-modal-hint",
-        text: "Tap a voice to hear it — your choice is saved for every game.",
+        text:
+          "Only offline English voices are listed. Tap to hear a voice; your choice is saved for every game.",
       }),
     );
     voiceListEl = el("div", { "class": "pop-voice-list" });

@@ -5,7 +5,7 @@
 
 # 🌟 Little Learners
 
-> **What is different here:** US English voices come first, the font is stored on the site, the
+> **What is different here:** Offline US English voices come first, the font is stored on the site, the
 > Grown-up Corner opens offline, Counting Pop is counted by tapping each object, and there is a typing
 > game, Key Pop. To pull in later fixes from the original: `git fetch pop-learning && git merge
 > pop-learning/main` (add it once with `git remote add pop-learning
@@ -68,7 +68,7 @@ awareness → letter-sounds → blending → patterns → connected text → flu
 comprehension and morphology), with a parallel numeracy track. See
 [`ROADMAP.md`](ROADMAP.md) for what is next.
 
-All games speak with the device's built-in voice (US English preferred where
+All games use only offline English voices (US English preferred where
 available) and use big, chunky, kid-friendly buttons.
 
 ## A guided daily plan
@@ -153,6 +153,8 @@ list under their own profile name — no typing by the teacher.
 ### Little Learners family trial
 
 This copy is local-only: the browser has no classroom linking or progress sync.
+If no offline English voice is installed, the spoken prompts stay silent until a parent enables a local voice in device settings. The trial has no external problem-reporting link; adults can report issues directly in this public GitHub repository, without including child information.
+
 The optional upstream Deno classroom server remains in the source for reference
 but is not bundled or supported by the family trial.
 
